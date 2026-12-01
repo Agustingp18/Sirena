@@ -27,6 +27,7 @@ sirena/   (todos los archivos en la raíz, sin carpetas: así se suben fácil de
 ├── presuntivos.js           Diagnósticos presuntivos: sindrómico por motivo y sospechas por bandera, con CIE-10
 ├── medhab.js                Medicación habitual (v2.7): grupos, ajustes transitorios e interacciones
 ├── guias.js                 Guía por motivo: SAMPLE, OPQRST, preguntas clave, constatar y escalas
+├── recetario.js             Recetario (v2.9): modelo de receta, esquemas por diagnóstico y órdenes
 ├── apps_script.gs           Script para la planilla (envío automático; no lo usa la app)
 ├── manejo_general.js        Banderas por aparato y tratamiento sintomático
 ├── maletin.js               Catálogo editable del maletín
@@ -69,6 +70,19 @@ Primera vez en el teléfono: cargar el maletín real (pantalla Maletín) y pegar
 5. **Decisión**: traslado (con preaviso ATMIST para copiar) o domicilio.
 
 Todo lo cargado arma la historia clínica en el orden del papel. Al final, la app propone hasta 3 diagnósticos presuntivos redactados en forma sindrómica, con lo que justifica el traslado como "a descartar" y su código CIE-10; se pueden sacar, agregar o escribir otro. Las alergias declaradas bloquean el fármaco del maletín.
+
+## Recetario (versión 2.9)
+
+En Decidir (domicilio), el bloque 2 arma un **modelo de receta para copiar a mano** en el recetario de la empresa. No emite ni envía recetas, y no guarda datos del paciente.
+
+- **Renglones según la Ley 25.649:** genérico, forma farmacéutica, concentración y cantidad; la marca va como sugerencia, solo si se verificó que existe en Argentina. Debajo de cada renglón, la indicación para el paciente (cada cuánto, cuántos días, con o sin comida), que se puede corregir.
+- **Esquemas por diagnóstico** (`recetario.js`): HTA, trauma leve, migraña y cefalea tensional, gastroenteritis, síndrome gripal (oseltamivir opcional en grupos de riesgo), faringoamigdalitis, otitis media y externa, crisis asmática leve, celulitis no purulenta y purulenta, y lumbalgia.
+- **En niños** calcula la dosis por peso, la pasa a ml de la suspensión disponible y calcula cuántos frascos hacen falta.
+- **Controles:** con alergia, embarazo, anticoagulación, edad o un antiparkinsoniano, pasa solo a la alternativa y dice por qué. Si ya toma un antihipertensivo, indica retomarlo en vez de sumar enalapril.
+- **Órdenes de estudios** sugeridas, más otras que se agregan a mano.
+- **"Ver receta para copiar"** abre una hoja blanca con letra grande: Rp/, diagnóstico, indicaciones, pautas de alarma y órdenes.
+- **Motivo nuevo: "Celulitis o infección de piel"**, con banderas de SADI y SAP.
+- La receta y las órdenes pasan a la historia clínica.
 
 ## Versión 2.8 (notas de uso real)
 

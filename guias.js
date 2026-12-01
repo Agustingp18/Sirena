@@ -159,6 +159,11 @@
       ex: [op("te_craneo", "Cráneo", ["Sin lesiones", "Hematoma", "Depresión o crepitación"], { fl: { "Depresión o crepitación": "te1" }, hc: "neuro" }), op("te_miembro", "Miembro afectado", ["Moviliza bien", "Dolor óseo puntual", "Deformidad"], { fl: { "Dolor óseo puntual": "te3", Deformidad: "te3" } }), op("te_pulsos", "Pulsos distales", ["Presentes", "Disminuidos"], { fl: { Disminuidos: "te3" }, hc: "cv" }), op("te_piel", "Piel", ["Sin lesiones", "Escoriación", "Herida que necesita sutura"], { fl: { "Herida que necesita sutura": "te6" } })],
       escalas: [{ k: "pecarn" }]
     },
+    celulitis: {
+      S: [tx("cl_zona", "Zona", "Ej. pierna derecha"), op("cl_pus", "¿Pus, absceso o forúnculo?", ["No", "Sí"], { fl: { Sí: "cl6" } }), sn("cl_rapido", "¿Avanza rápido, ampollas o dolor desproporcionado?", { si: "cl2" }), tx("cl_puerta", "Puerta de entrada", "herida, picadura, micosis")],
+      P: [sn("cl_dbt", "¿Diabetes, insuficiencia venosa o linfedema?", { si: "cl7" }), sn("cl_inmuno", "¿Inmunosupresión (corticoides, quimioterapia, HIV)?", { si: "cl4" }), sn("cl_mord", "¿Mordedura?", { si: "cl8" })],
+      ex: [op("cl_sitio", "Localización", ["Miembros o tronco", "Cara, órbita, mano o genitales"], { fl: { "Cara, órbita, mano o genitales": "cl3" } }), op("cl_absceso", "Absceso", ["No", "Pequeño", "Grande, necesita drenaje"], { fl: { Pequeño: "cl6", "Grande, necesita drenaje": "cl5" } })]
+    },
     trauma_miembro: {
       S: [op("tm_zona", "Zona", ["Tobillo", "Pie", "Rodilla", "Pierna o muslo", "Cadera", "Hombro o brazo", "Codo o antebrazo", "Muñeca o mano", "Dedos"], { multi: true }),
         op("tm_mec", "Mecanismo", ["Torcedura", "Caída de su altura", "Golpe directo", "Alta energía: caída de altura, moto, auto o atropello"], { fl: { "Alta energía: caída de altura, moto, auto o atropello": "tm5" } }),

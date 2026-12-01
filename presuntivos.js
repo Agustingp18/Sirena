@@ -29,6 +29,7 @@ window.DX_SINDROME = {
   trauma_escuela: ["Contusión", "T14.0"],
   tec_adulto: ["Traumatismo encefalocraneano", "S09.9"],
   trauma_miembro: ["Traumatismo de miembro", "T14.9"],
+  celulitis: ["Infección de piel y partes blandas", "L08.9"],
   metrorragia: ["Metrorragia", "N93.9"],
   dolor_general: ["Dolor generalizado a estudiar", "R52.9"],
   alergia: ["Reacción alérgica", "T78.4"],
@@ -168,6 +169,10 @@ window.DX_SOSPECHA = {
   te5: ["Lesión intratorácica o intraabdominal a descartar", "S36.9"],
   te6: ["Herida que requiere sutura", "T14.1"],
   /* TEC en adulto */
+  cl1: ["Sepsis de origen cutáneo a descartar", "A41.9"],
+  cl2: ["Infección necrotizante de partes blandas a descartar", "M72.6"],
+  cl3: ["Celulitis de localización de riesgo", "L03.9"],
+  cl5: ["Absceso cutáneo", "L02.9"],
   tm1: ["Fractura expuesta o lesión vascular a descartar", "T14.2"],
   tm2: ["Fractura o luxación a descartar", "T14.2"],
   tm3: ["Lesión neurovascular del miembro a descartar", "T14.5"],

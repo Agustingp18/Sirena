@@ -25,6 +25,10 @@
    [MSAL-DENGUE] Guía MSAL para el equipo de salud: Dengue.
    [qSOFA]  Seymour CW y col., JAMA 2016 (Sepsis-3).
    [NEWS2]  Royal College of Physicians, National Early Warning Score 2, 2017.
+   [SADI-PIEL] Consenso SADI-SAM-SAD-CACCVE: infecciones de piel y partes
+            blandas (2009) y alerta por SAMR de la comunidad (2011).
+   [SAP-PIEL] SAP. Infecciones de piel y partes blandas en pediatría, parte 2.
+            Arch Argent Pediatr 2014;112(2):183-191.
    [Ottawa] Reglas de Ottawa: tobillo y pie (Stiell IG y col., JAMA 1993/1994)
             y rodilla (Stiell IG y col., JAMA 1996/1997). FUENTE NO ARGENTINA:
             regla de decisión validada, igual que CCHR.
@@ -277,6 +281,48 @@
           medidas: ["Hielo envuelto en un paño sobre el chichón.", "Puede dormir con normalidad; un adulto lo controla durante las próximas 24 h."],
           indicaciones: ["Avisar a la familia y dejar constancia de la atención.", "Evitar deportes y juegos bruscos por 24–48 h."],
           alarma: ["Dolor de cabeza intenso o que aumenta [AANC].", "Vómitos repetidos.", "Confusión, no reconoce a la familia o le cuesta hablar.", "Debilidad, torpeza al caminar o problemas de equilibrio.", "Convulsión.", "Cuesta despertarlo.", "Sangre o líquido claro por la nariz o los oídos.", ALARMA_GENERAL]
+        }
+      ]
+    },
+
+    /* ---------------------------------------------------------------- Celulitis (v2.9) */
+    {
+      id: "celulitis", cie10: "L03.9", snomed: "",
+      titulo: "Celulitis o infección de piel",
+      corto: "Celulitis",
+      keywords: ["celulitis", "erisipela", "infeccion de piel", "infección de piel", "piel roja", "pierna roja", "pierna hinchada y roja", "enrojecimiento", "absceso", "forunculo", "forúnculo", "grano infectado", "flemon", "flemón", "picadura infectada", "herida infectada"],
+      fuentes: ["SADI-PIEL", "SAP-PIEL", "PHTLS"],
+      banderas: [
+        R("cl1", "Signos de sepsis: hipotensión, confusión, taquicardia o fiebre alta con mal estado general", "Traslado [SADI-PIEL]."),
+        R("cl2", "Dolor desproporcionado, ampollas, piel violácea o necrótica, crepitación o avance rápido en horas", "Sospecha de infección necrotizante: traslado urgente [SADI-PIEL]."),
+        R("cl3", "Celulitis en la cara, alrededor del ojo, en la mano o en los genitales", "Traslado [SAP-PIEL]."),
+        R("cl4", "Inmunosupresión, diabetes descompensada, menor de 3 meses o mayor de 75 años", "Criterio de internación: traslado [SADI-PIEL]."),
+        R("cl5", "Absceso grande que necesita drenaje", "Derivar para drenaje."),
+        A("cl6", "Pus, absceso pequeño o forúnculo (posible SAMR de la comunidad)", "Elegir el esquema de celulitis purulenta (TMS) [SADI-PIEL]."),
+        A("cl7", "Diabetes compensada o insuficiencia venosa o linfedema", "Control estricto en 48 h."),
+        A("cl8", "Mordedura de perro, gato o humana", "Necesita amoxicilina-clavulánico: consultar en guardia en el día.")
+      ],
+      soporte: ["Evaluación primaria XABCDE.", "Marcar el borde del eritema.", "Preaviso al centro receptor si se traslada."],
+      diagnosticos: [
+        {
+          id: "celulitis_leve", cie10: "L03.9", snomed: "",
+          nombre: "Celulitis no purulenta, sin criterio de internación",
+          criterio: "Eritema, calor y dolor localizados, sin pus ni absceso, sin signos sistémicos ni banderas rojas.",
+          tratamiento: [],
+          receta: ["Cefalexina 500 mg VO cada 6 h por 7 días."],
+          medidas: ["Elevar la zona afectada.", "Marcar con birome el borde del enrojecimiento."],
+          indicaciones: ["Control con su médico en 48 h."],
+          alarma: ["El enrojecimiento pasa la marca o avanza rápido.", "Fiebre alta, escalofríos o malestar importante.", "Ampollas, zonas oscuras o dolor muy fuerte.", ALARMA_GENERAL]
+        },
+        {
+          id: "celulitis_pur", cie10: "L03.9", snomed: "",
+          nombre: "Celulitis purulenta o forúnculo, sin criterio de internación",
+          criterio: "Infección con pus o absceso pequeño ya drenado, sin signos sistémicos ni banderas rojas. Cubrir SAMR de la comunidad.",
+          tratamiento: [],
+          receta: ["Trimetoprima-sulfametoxazol 800/160 mg VO cada 12 h por 7 días."],
+          medidas: ["Compresas tibias 3 a 4 veces por día.", "Lavado de manos; no compartir toallas."],
+          indicaciones: ["Control con su médico en 48 h."],
+          alarma: ["El enrojecimiento avanza.", "Fiebre alta o escalofríos.", "Aparecen nuevos forúnculos.", ALARMA_GENERAL]
         }
       ]
     },
