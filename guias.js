@@ -24,7 +24,7 @@
   window.SAMPLE = [
     { k: "S", t: "Signos y síntomas", items: [tx("s_inicio", "¿Desde cuándo?", "hora o días"), op("s_evol", "Evolución", ["Empeora", "Estable", "Mejora"])] },
     { k: "A", t: "Alergias", items: [sn("a_alerg", "¿Alergia a medicamentos?", { txt: "¿A cuál?" })] },
-    { k: "M", t: "Medicación", items: [tx("m_hab", "Medicación habitual", "Ej. enalapril, metformina"), sn("m_acoag", "¿Anticoagulantes o antiagregantes?", { txt: "¿Cuál?" }), sn("m_nueva", "¿Medicación nueva o cambio de dosis?", { txt: "¿Cuál?" })] },
+    { k: "M", t: "Medicación", items: [op("m_grp", "Medicación habitual por grupo", (window.MEDHAB ? window.MEDHAB.GRUPOS : []).map((g) => g.ch), { multi: true, medhab: true }), tx("m_hab", "Medicación habitual", "Nombre y dosis: enalapril 10 mg c/12 h"),sn("m_acoag", "¿Anticoagulantes o antiagregantes?", { txt: "¿Cuál?" }), sn("m_nueva", "¿Medicación nueva o cambio de dosis?", { txt: "¿Cuál?" })] },
     { k: "P", t: "Patologías previas", items: [tx("p_antec", "Antecedentes", "HTA, DBT, cardiopatía, EPOC, cirugías"), sn("p_emb", "¿Puede estar embarazada?", { soloF: true })] },
     { k: "L", t: "Última ingesta", items: [tx("l_ult", "Última comida o bebida", "hora")] },
     { k: "E", t: "Eventos previos", items: [tx("e_prev", "¿Qué estaba haciendo? ¿Qué lo desencadenó?")] }
@@ -56,6 +56,23 @@
       como: "Para TEC con Glasgow 13–15 y pérdida de conocimiento, amnesia o desorientación presenciadas. No aplica en menores de 16 años, anticoagulados, convulsión postraumática o TEC penetrante: en esos casos, trasladar.",
       items: [["Glasgow < 15 a las 2 h del golpe", "A"], ["Sospecha de fractura abierta o con hundimiento", "A"], ["Signos de fractura de base: hematoma periorbitario o retroauricular, hemotímpano, salida de líquido claro por nariz u oído", "A"], ["Dos o más vómitos", "A"], ["65 años o más", "A"], ["Amnesia de lo previo al golpe de 30 min o más", "M"], ["Mecanismo peligroso: peatón atropellado, eyectado del vehículo, caída de más de 1 m o 5 escalones", "M"]],
       interp: (p, sel) => sel.some((x) => x === "A") ? ["rojo", "Riesgo alto: necesita TC (riesgo de intervención neuroquirúrgica)."] : sel.length ? ["rojo", "Riesgo mediano: necesita TC (lesión en la TC)."] : ["verde", "Negativa: la regla no indica TC."]
+    },
+    ottawa: {
+      t: "Reglas de Ottawa: tobillo, pie y rodilla", fuente: "Stiell, JAMA 1993 · 1997", tipo: "items", marcaAmarillo: true,
+      como: "Marcá solo la articulación lesionada. Con un criterio, necesita radiografía. Desde los 2 años; no se aplica si hay intoxicación, lesiones que distraigan o sensibilidad disminuida: en esos casos, radiografía.",
+      items: [
+        ["Tobillo: dolor óseo en el borde posterior o la punta del maléolo externo (6 cm distales)", "T"],
+        ["Tobillo: dolor óseo en el borde posterior o la punta del maléolo interno (6 cm distales)", "T"],
+        ["Pie: dolor óseo en la base del 5.º metatarsiano", "P"],
+        ["Pie: dolor óseo en el escafoides", "P"],
+        ["Tobillo o pie: no pudo dar 4 pasos al golpearse ni puede ahora", "T"],
+        ["Rodilla: 55 años o más", "R"],
+        ["Rodilla: dolor aislado en la rótula", "R"],
+        ["Rodilla: dolor en la cabeza del peroné", "R"],
+        ["Rodilla: no puede flexionarla a 90°", "R"],
+        ["Rodilla: no pudo dar 4 pasos al golpearse ni puede ahora", "R"]
+      ],
+      interp: (p) => p ? ["amarillo", "Positiva: necesita radiografía."] : ["verde", "Negativa: no necesita radiografía."]
     },
     qsofa: {
       t: "qSOFA", fuente: "Sepsis-3 (Seymour, JAMA 2016)", tipo: "items",
@@ -141,6 +158,17 @@
       esp: [sn("te_pc", "¿Perdió el conocimiento?", { si: "te7" }), sn("te_vom", "¿Vomitó?", { txt: "¿Cuántas veces?" }), sn("te_cef", "¿Dolor de cabeza intenso?", { si: "te7" }), sn("te_cond", "¿Conducta distinta a la habitual según el docente?", { si: "te1" }), sn("te_cuello", "¿Dolor en el cuello?", { si: "te4" }), sn("te_flia", "¿Se pudo avisar a la familia?", { no: "te8" })],
       ex: [op("te_craneo", "Cráneo", ["Sin lesiones", "Hematoma", "Depresión o crepitación"], { fl: { "Depresión o crepitación": "te1" }, hc: "neuro" }), op("te_miembro", "Miembro afectado", ["Moviliza bien", "Dolor óseo puntual", "Deformidad"], { fl: { "Dolor óseo puntual": "te3", Deformidad: "te3" } }), op("te_pulsos", "Pulsos distales", ["Presentes", "Disminuidos"], { fl: { Disminuidos: "te3" }, hc: "cv" }), op("te_piel", "Piel", ["Sin lesiones", "Escoriación", "Herida que necesita sutura"], { fl: { "Herida que necesita sutura": "te6" } })],
       escalas: [{ k: "pecarn" }]
+    },
+    trauma_miembro: {
+      S: [op("tm_zona", "Zona", ["Tobillo", "Pie", "Rodilla", "Pierna o muslo", "Cadera", "Hombro o brazo", "Codo o antebrazo", "Muñeca o mano", "Dedos"], { multi: true }),
+        op("tm_mec", "Mecanismo", ["Torcedura", "Caída de su altura", "Golpe directo", "Alta energía: caída de altura, moto, auto o atropello"], { fl: { "Alta energía: caída de altura, moto, auto o atropello": "tm5" } }),
+        tx("tm_hora", "Hora del golpe", "hh:mm")],
+      esp: [sn("tm_usa", "¿Puede apoyar o usar el miembro?"), sn("tm_otras", "¿Golpe en cabeza, cuello, tórax, abdomen o pelvis?", { si: "tm5" }), sn("tm_cadera", "¿Dolor en cadera, pelvis o muslo y no puede apoyar?", { si: "tm6" })],
+      ex: [op("tm_asp", "Aspecto", ["Sin deformidad", "Hinchazón o hematoma", "Deformidad o crepitación", "Herida con hueso expuesto"], { fl: { "Deformidad o crepitación": "tm2", "Herida con hueso expuesto": "tm1" } }),
+        op("tm_nv", "Pulso, color y sensibilidad distales", ["Conservados", "Alterados"], { fl: { Alterados: "tm3" } }),
+        op("tm_oseo", "Dolor óseo a la palpación (fuera de tobillo, pie o rodilla)", ["No", "Sí, puntual"], { fl: { "Sí, puntual": "tm8" } })],
+      escalas: [{ k: "ottawa", flag: "tm7" }],
+      siGen: { m_acoag: "tm9" }
     },
     tec_adulto: {
       S: [sn("tc_pc", "¿Perdió el conocimiento?"), sn("tc_amn", "¿Amnesia o desorientación?"), sn("tc_vom", "¿Vómitos?", { txt: "¿Cuántos?" }), sn("tc_cef", "¿Cefalea que aumenta?", { si: "tc7" }), sn("tc_conv", "¿Convulsión?", { si: "tc7" })],

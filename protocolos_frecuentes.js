@@ -25,6 +25,9 @@
    [MSAL-DENGUE] Guía MSAL para el equipo de salud: Dengue.
    [qSOFA]  Seymour CW y col., JAMA 2016 (Sepsis-3).
    [NEWS2]  Royal College of Physicians, National Early Warning Score 2, 2017.
+   [Ottawa] Reglas de Ottawa: tobillo y pie (Stiell IG y col., JAMA 1993/1994)
+            y rodilla (Stiell IG y col., JAMA 1996/1997). FUENTE NO ARGENTINA:
+            regla de decisión validada, igual que CCHR.
    ========================================================================= */
 
 (function () {
@@ -274,6 +277,69 @@
           medidas: ["Hielo envuelto en un paño sobre el chichón.", "Puede dormir con normalidad; un adulto lo controla durante las próximas 24 h."],
           indicaciones: ["Avisar a la familia y dejar constancia de la atención.", "Evitar deportes y juegos bruscos por 24–48 h."],
           alarma: ["Dolor de cabeza intenso o que aumenta [AANC].", "Vómitos repetidos.", "Confusión, no reconoce a la familia o le cuesta hablar.", "Debilidad, torpeza al caminar o problemas de equilibrio.", "Convulsión.", "Cuesta despertarlo.", "Sangre o líquido claro por la nariz o los oídos.", ALARMA_GENERAL]
+        }
+      ]
+    },
+
+    /* ---------------------------------------------------------------- Trauma de miembro (v2.8) */
+    {
+      id: "trauma_miembro", cie10: "T14.9", snomed: "",
+      titulo: "Trauma de miembro (tobillo, rodilla, brazo, muñeca)",
+      corto: "Trauma de miembro",
+      keywords: ["miembro", "extremidad", "trauma de miembro", "trauma de extremidad", "tobillo", "se doblo el tobillo", "se doblo el pie", "torcedura", "torcio", "esguince", "pie", "rodilla", "pierna", "muslo", "brazo", "antebrazo", "codo", "hombro", "muneca", "muñeca", "mano", "dedo", "fractura", "se quebro", "quebrado", "luxacion", "luxación", "dislocacion", "golpe en la pierna", "golpe en el brazo", "golpe en el tobillo", "golpe en la mano"],
+      fuentes: ["PHTLS", "Ottawa", "SAME"],
+      banderas: [
+        R("tm1", "Fractura expuesta, amputación o hemorragia que no cede con presión directa", "Presión directa y, si no cede, torniquete [PHTLS]. Cubrir con apósito estéril, inmovilizar y traslado."),
+        R("tm2", "Deformidad, luxación o crepitación", "Inmovilizar en la posición encontrada, incluyendo la articulación de arriba y la de abajo, y traslado [PHTLS]."),
+        R("tm3", "Pulso distal ausente, miembro frío o pálido, o pérdida de sensibilidad o de movilidad distal", "Compromiso neurovascular: traslado inmediato [PHTLS]."),
+        R("tm4", "Dolor desproporcionado, que aumenta al estirar pasivamente los dedos, o compartimento tenso", "Sospecha de síndrome compartimental: traslado [PHTLS]."),
+        R("tm5", "Mecanismo de alta energía o golpe en cabeza, cuello, tórax, abdomen o pelvis", "Evaluación completa de trauma y traslado [PHTLS]."),
+        R("tm6", "Dolor en cadera, pelvis o muslo y no puede apoyar", "Sospecha de fractura de cadera, pelvis o fémur: inmovilizar y traslado."),
+        A("tm7", "Regla de Ottawa positiva (tobillo, pie o rodilla)", "Necesita radiografía: inmovilizar y dejar orden de Rx con consulta en guardia o traumatología en el día. Si no puede ir por sus medios, traslado [Ottawa]."),
+        A("tm8", "Dolor óseo puntual o no puede usar el miembro (fuera de tobillo, pie o rodilla)", "Puede haber fractura: inmovilizar y dejar orden de Rx con consulta en guardia en el día."),
+        A("tm9", "Anticoagulado o antiagregado", "Más riesgo de hematoma: pautas por escrito y consulta si aumenta la hinchazón.")
+      ],
+      soporte: [
+        "Evaluación primaria XABCDE; controlar primero la hemorragia exanguinante [PHTLS].",
+        "Retirar anillos, relojes y pulseras del miembro afectado.",
+        "Inmovilizar incluyendo la articulación proximal y la distal; controlar pulso, sensibilidad y movilidad distal antes y después [PHTLS].",
+        "Analgesia; frío local.",
+        "Preaviso al centro receptor si se traslada."
+      ],
+      diagnosticos: [
+        {
+          id: "contusion_miembro", cie10: "T14.0", snomed: "",
+          nombre: "Contusión o esguince leve, sin criterio de radiografía",
+          criterio: "Sin deformidad, pulso y sensibilidad distales conservados, usa o apoya el miembro, sin dolor óseo puntual y Ottawa negativa.",
+          tratamiento: [
+            { f: "ketorolac", dosis: "30 mg IM si el dolor es moderado.",
+              alt: [{ f: "diclofenac", dosis: "75 mg IM." }, { f: "dipirona", dosis: "1 g IM." }] }
+          ],
+          receta: ["Ibuprofeno 400 mg VO cada 8 h con comidas por 3–5 días si hay dolor."],
+          recetaPed: [
+            { n: "Ibuprofeno", kg: { mgkg: [5, 10], max: 400, via: "VO", frec: "cada 8 h si hay dolor", pres: [{ t: "Suspensión 4 % (40 mg/ml)", c: 40 }, { t: "Comp 400 mg", c: 400 }] }, edadMin: 0.5, edadTxt: "Mayores de 6 meses" },
+            { n: "Paracetamol", kg: { mgkg: [10, 15], max: 1000, via: "VO", frec: "cada 6 h si hay dolor", pres: [{ t: "Jarabe 24 mg/ml (120 mg/5 ml)", c: 24 }, { t: "Comp 500 mg", c: 500 }] } }
+          ],
+          medidas: ["Hielo envuelto en un paño 15–20 min cada 2–3 h las primeras 48 h.", "Elevar el miembro y vendaje compresivo suave.", "Reposo relativo; volver a apoyar o usar el miembro de a poco, según el dolor."],
+          indicaciones: ["Consultar con su médico o traumatología si no mejora en 5–7 días."],
+          alarma: ["Dolor o hinchazón que aumenta.", "Dedos fríos, pálidos o morados, hormigueo o adormecimiento.", "No puede apoyar ni mover el miembro.", ALARMA_GENERAL]
+        },
+        {
+          id: "sosp_fx", cie10: "T14.2", snomed: "",
+          nombre: "Sospecha de fractura sin complicación, para radiografía ambulatoria",
+          criterio: "Ottawa positiva o dolor óseo puntual, sin deformidad, con pulso y sensibilidad distales conservados, dolor controlado y puede ir por sus medios a guardia.",
+          tratamiento: [
+            { f: "ketorolac", dosis: "30 mg IM.",
+              alt: [{ f: "diclofenac", dosis: "75 mg IM." }, { f: "dipirona", dosis: "1 g IM." }] }
+          ],
+          receta: ["Orden: radiografía de {zona}, frente y perfil. Diagnóstico presuntivo: traumatismo, descartar fractura.", "Ibuprofeno 400 mg VO cada 8 h con comidas si hay dolor."],
+          recetaPed: [
+            { n: "Ibuprofeno", kg: { mgkg: [5, 10], max: 400, via: "VO", frec: "cada 8 h si hay dolor", pres: [{ t: "Suspensión 4 % (40 mg/ml)", c: 40 }, { t: "Comp 400 mg", c: 400 }] }, edadMin: 0.5, edadTxt: "Mayores de 6 meses" },
+            { n: "Paracetamol", kg: { mgkg: [10, 15], max: 1000, via: "VO", frec: "cada 6 h si hay dolor", pres: [{ t: "Jarabe 24 mg/ml (120 mg/5 ml)", c: 24 }, { t: "Comp 500 mg", c: 500 }] } }
+          ],
+          medidas: ["Inmovilizar con férula o vendaje; no apoyar ni cargar peso hasta la radiografía.", "Hielo envuelto en un paño y elevar el miembro."],
+          indicaciones: ["Hacerse la radiografía y consultar en guardia o traumatología hoy mismo.", "Llevar la orden y esta indicación."],
+          alarma: ["Dolor o hinchazón que aumenta.", "Dedos fríos, pálidos o morados, hormigueo o adormecimiento.", "La férula o el vendaje aprietan.", ALARMA_GENERAL]
         }
       ]
     },

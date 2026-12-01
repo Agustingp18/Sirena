@@ -22,7 +22,7 @@
     "Paciente", "Internación / derivación", "Medicación administrada", "Faltantes del maletín", "RCP", "ECG",
     "TA", "FC", "FR", "SatO2", "T° axilar", "Glucemia", "Glasgow", "Versión app",
     "Tipo paciente", "Peso (kg)", "Embarazo", "Hora llegada", "Hora salida", "Hora llegada destino",
-    "Motivo escrito", "XABCDE", "Escalas"];
+    "Motivo escrito", "XABCDE", "Escalas", "Medicación habitual (grupos)", "Ajuste medicación habitual"];
   const ESC = window.ESCALAS;
 
   const CODIGOS = {
@@ -127,7 +127,7 @@
       v: S.vt && Date.now() - S.vt < 30 * 60000 ? S.v : { ta: "", tas: "", tad: "", fc: "", fr: "", sat: "", temp: "", gluc: "", gcs: "", arm: "", o2: false },
       vt: S.vt && Date.now() - S.vt < 30 * 60000 ? S.vt : 0,
       g: {}, esc: {}, xab: { ok: false, t: "", open: "" }, autoG: new Set(), dxSel: null, dxOtro: "", vRef: [], medConducta: "",
-      dados: {},
+      dados: {}, ajustes: {}, extra: [],
       hc: { edad: "", sexo: "", antec: "", cv: "", resp: "", abd: "", neuro: "", desc: new Set(), descOtro: "", obs: "", rcp: false, ecg: false, paciente: "", intern: "" },
       gcsComp: null,
       pac: { tipo: "", emb: false, kg: "" },
@@ -185,7 +185,7 @@
     estadoInicial();
     Object.assign(S, c, {
       banderas: new Set(c.banderas), auto: new Set(c.auto), off: new Set(c.off), sistemas: new Set(c.sistemas), autoG: new Set(c.autoG || []),
-      g: c.g || {}, esc: c.esc || {}, xab: c.xab || { ok: false, t: "", open: "" },
+      g: c.g || {}, esc: c.esc || {}, xab: c.xab || { ok: false, t: "", open: "" }, ajustes: c.ajustes || {}, extra: c.extra || [],
       hc: Object.assign({}, S.hc, c.hc, { desc: new Set(c.hc.desc || []) }), tec: S.tec, retomable: null
     });
     delete S.pantalla; delete S.guardado;
@@ -509,8 +509,12 @@
       if (it.r === "sn") { if (v === "Sí") marcar(it.si || (g.siGen || {})[it.id]); if (v === "No") marcar(it.no); }
       if (it.r === "op" && it.fl) (Array.isArray(v) ? v : [v]).forEach((x) => marcar(it.fl[x]));
     });
+    /* La medicación habitual marca las mismas banderas que las preguntas Sí/No equivalentes */
+    const gs = gruposHab(), bm = MH.BANDERAS[S.motivo];
+    if (bm && bm.grupos.some((x) => gs.has(x))) marcar(bm.flag);
+    if ((gs.has("acoag") || gs.has("antiag")) && g.siGen && g.siGen.m_acoag) marcar(g.siGen.m_acoag);
     const mapa = {}; (g.escalas || []).forEach((e) => { mapa[e.k] = e.flag; });
-    Object.keys(S.esc).forEach((k) => { const r = evalEscala(k); if (r && r.nivel === "rojo" && S.esc[k].usada) marcar(mapa[k] || (ESC[k] || {}).flag); });
+    Object.keys(S.esc).forEach((k) => { const r = evalEscala(k); if (r && S.esc[k].usada && (r.nivel === "rojo" || (r.nivel === "amarillo" && (ESC[k] || {}).marcaAmarillo))) marcar(mapa[k] || (ESC[k] || {}).flag); });
     if (mapa.qsofa) { const q = qsofaVitales(); if (q && q.filter(Boolean).length >= 2) marcar(mapa.qsofa); }
     if (S.v.gluc === "HI") { marcar("g7"); marcar("dh6"); }
     if (S.v.gluc === "LO") marcar("dh6");
@@ -539,6 +543,84 @@
     return false;
   }
 
+  /* ------------------------------------------------------------ medicación habitual (2.7): grupos, ajustes transitorios e interacciones */
+  const MH = window.MEDHAB || { GRUPOS: [], BANDERAS: {}, AJUSTES: [], MOTIVOS: [], INTER: [], MAL_GRUPO: {}, FUENTES: {} };
+  const grupoMH = (id) => MH.GRUPOS.find((g) => g.id === id);
+  /* Fármacos escritos en el texto libre, por grupo: { ieca: ["enalapril"] } */
+  function medEscritos() {
+    const toks = norm(S.g.m_hab || "").split(/[^a-z0-9ñ]+/).filter(Boolean), out = {};
+    MH.GRUPOS.forEach((gr) => {
+      const hits = toks.filter((t) => gr.kw.some((k) => t === k || (k.length >= 5 && t.startsWith(k))));
+      if (hits.length) out[gr.id] = [...new Set(hits)];
+    });
+    return out;
+  }
+  /* Grupos que toma: los marcados más los reconocidos en el texto */
+  function gruposHab() {
+    const sel = Array.isArray(S.g.m_grp) ? S.g.m_grp : [];
+    const ids = new Set(MH.GRUPOS.filter((g) => sel.includes(g.ch)).map((g) => g.id));
+    Object.keys(medEscritos()).forEach((id) => ids.add(id));
+    return ids;
+  }
+  function mhDetTxt() {
+    const e = medEscritos(), sel = Array.isArray(S.g.m_grp) ? S.g.m_grp : [];
+    const nuevos = MH.GRUPOS.filter((g) => e[g.id] && !sel.includes(g.ch));
+    return nuevos.length ? `Reconocido: ${nuevos.map((g) => `${g.ch} (${e[g.id].join(", ")})`).join(" · ")}` : "";
+  }
+  const listaY = (a, y) => (a.length > 1 ? a.slice(0, -1).join(", ") + y + a[a.length - 1] : a[0]);
+  function ctxMed() {
+    const o = S.esc.ortost && S.esc.ortost.usada ? evalEscala("ortost") : null;
+    return { motivo: S.motivo, g: S.g, dx: S.dx, ortost: !!(o && o.nivel === "rojo"), tas: tasDe() };
+  }
+  /* Ajustes sugeridos para este paciente y motivo. Ninguno se indica hasta que el médico lo tilda. */
+  function ajustesMed() {
+    if (!S.motivo || esNino()) return [];
+    const gs = gruposHab(); if (!gs.size) return [];
+    const escritos = medEscritos(), c = ctxMed(), out = [], suspendidos = new Set();
+    MH.AJUSTES.forEach((a) => {
+      if (!a.cuando(c)) return;
+      a.grupos.filter((g) => gs.has(g)).forEach((g) => {
+        if (a.tipo === "suspender") { if (suspendidos.has(g)) return; suspendidos.add(g); }
+        const n = escritos[g] ? listaY(escritos[g], a.tipo === "suspender" ? " ni " : " y ") : grupoMH(g).n;
+        out.push({ key: a.id + ":" + g, tipo: a.tipo, txt: a.txt(n, g), fuente: a.fuente(g) });
+      });
+    });
+    return out;
+  }
+  /* Si el médico indica suspender algo, la frase genérica "no suspender la medicación" se contradice: se quita. */
+  const indicacionesDx = (dx) => (ajustesElegidos().some((a) => a.tipo === "suspender") ? dx.indicaciones.filter((t) => !/^No suspender ni cambiar la medicaci/.test(t)) : dx.indicaciones);
+  const ajustesElegidos = () => (enDomicilio() ? ajustesMed().filter((a) => S.ajustes[a.key]) : []);
+  const acoagSN = () => S.g.m_acoag === "Sí";
+  /* Interacciones de un fármaco del maletín con la medicación habitual */
+  function interMed(f) {
+    const gs = gruposHab(); if (!gs.size && !acoagSN()) return [];
+    const out = MH.INTER.filter((x) => (x.f || []).includes(f) && (x.grupos.some((g) => gs.has(g)) || (x.acoagSN && acoagSN())));
+    const mg = MH.MAL_GRUPO[f];
+    if (mg && gs.has(mg)) out.push({ id: "mismo:" + mg, nivel: "prec", txt: `Ya toma ${grupoMH(mg).n} (${grupoMH(mg).ch}), del mismo grupo: tenerlo en cuenta.`, fuente: "" });
+    return out;
+  }
+  /* Interacciones de lo recetado (texto de la receta) */
+  function interReceta(dx) {
+    const gs = gruposHab(), t = [...dx.receta, ...(dx.recetaPed || []).map((x) => x.n)].join(" ");
+    return MH.INTER.filter((x) => x.rx && x.rx.test(t) && (x.grupos.some((g) => gs.has(g)) || (x.acoagSN && acoagSN())));
+  }
+  const fuenteMH = (f) => (f ? f.split(" · ").map((k) => MH.FUENTES[k] || k).join(" · ") : "");
+  function interTxt(dx) {
+    const out = [];
+    if (S.medConducta === "adm") medicacion(dx).filter((r) => r.inter.length).forEach((r) => out.push(`${nombreFarmaco(r.f)}: ${r.inter.map((x) => x.txt).join(" ")}`));
+    if (S.medConducta !== "no") interReceta(dx).forEach((x) => out.push(`Receta: ${x.txt}`));
+    return out;
+  }
+  const TIPO_AJ = { suspender: "Suspender hasta el control", retomar: "Retomar", advertir: "Advertir" };
+  function ajustesHTML() {
+    if (esNino()) return "";
+    const aj = ajustesMed();
+    if (!aj.length) return MH.MOTIVOS.includes(S.motivo) && !gruposHab().size
+      ? `<div><h3>Medicación habitual</h3><p class="hint">No está cargada. Si toma algo, marcalo en el interrogatorio (SAMPLE, letra M) para ver si conviene ajustarlo hasta que lo vea su médico.</p></div>` : "";
+    return `<div><h3>Medicación habitual · hasta que lo vea su médico</h3><p class="hint">Sugerencias transitorias según el motivo, sin cambiar el esquema crónico. Tildá las que indicás: pasan a la indicación, la historia y la planilla.</p>
+      ${aj.map((a) => `<div class="rx aj ${a.tipo}"><label class="given"><input type="checkbox" data-act="ajuste" data-key="${esc(a.key)}" ${S.ajustes[a.key] ? "checked" : ""}><span class="box" aria-hidden="true"></span><span><em class="condt">${TIPO_AJ[a.tipo]}</em><br>${esc(a.txt)}</span></label><span class="note">${esc(fuenteMH(a.fuente))}</span></div>`).join("")}</div>`;
+  }
+
   /* ------------------------------------------------------------ historia clínica (orden de la planilla) */
   function dxActual() { const p = protocolo(); return p && p.diagnosticos.find((d) => d.id === S.dx); }
   const esPed = () => { const p = protocolo(); return !!(p && p.ped); };
@@ -551,6 +633,8 @@
       if (r.kg && kgPac()) r.dosis = textoPed(r.kg, kgPac(), r.dosis);
       r.bloq = edadBloquea(r);
       r.alergia = alergico(r.f);
+      r.inter = interMed(r.f);
+      r.contra = r.inter.some((x) => x.nivel === "no");
       return r;
     }).filter((r) => {
       if (r.estado === "no" || vistos.has(r.f)) return false;
@@ -562,9 +646,35 @@
   }
   const embInfo = (f) => (S.pac.emb && window.FICHA_EMB && window.FICHA_EMB.items[f]) || null;
   // Nada figura como administrado hasta que el médico lo tilde, y solo si eligió administrar.
-  const dado = (r) => !r.bloq && !r.alergia && !!S.dados[r.key];
+  const dado = (r) => !r.bloq && !r.alergia && !r.contra && !!S.dados[r.key];
   function medicacionDada(dx) { return S.medConducta !== "adm" || (esNino() && !esPed()) ? [] : medicacion(dx).filter(dado); }
+  /* Otro fármaco elegido por el médico (2.8): del maletín o escrito. Pasa por alergias e interacciones igual que el resto. */
+  function extraInfo(x) {
+    const nombre = x.f ? nombreFarmaco(x.f) : x.n;
+    const t = S.g.a_alerg === "Sí" ? norm(S.g.a_alerg_t || "") : "";
+    const alergia = x.f ? alergico(x.f) : !!t && t.split(/[^a-zñ]+/).some((w) => w.length >= 4 && norm(x.n).includes(w.slice(0, 5)));
+    const inter = x.f ? interMed(x.f) : [];
+    return { nombre, alergia, inter, contra: inter.some((i) => i.nivel === "no") };
+  }
+  const extrasDados = () => (S.medConducta === "adm" ? S.extra.filter((x) => x.dado && !extraInfo(x).alergia && !extraInfo(x).contra) : []);
+  function extraHTML() {
+    const ops = BASE.filter((m) => enStock(m.id)).map((m) => `<option value="${esc(m.nombre)}">`).join("");
+    return `<div class="otro"><h3>Otro fármaco</h3>
+      ${S.extra.map((x) => {
+        const i = extraInfo(x);
+        if (i.alergia || i.contra) return `<div class="rx off"><b>${esc(i.nombre)}</b><span class="note">${i.alergia ? `Alergia declarada (${esc(S.g.a_alerg_t || "")}).` : esc(i.inter.filter((y) => y.nivel === "no").map((y) => y.txt).join(" "))} No administrar.</span><button type="button" class="btn sm ghost" data-act="extraDel" data-k="${x.k}">Quitar</button></div>`;
+        return `<div class="rx"><label class="given"><input type="checkbox" data-act="extraDado" data-k="${x.k}" ${x.dado ? "checked" : ""}><span class="box" aria-hidden="true"></span><b>${esc(i.nombre)}</b></label>${x.f ? `<span class="pres">${esc(presentacion(x.f))}</span>` : ""}<span>${esc(x.dosis)}</span>${i.inter.map((y) => `<span class="embn prec">${esc(y.txt)}</span>`).join("")}${x.f && embInfo(x.f) ? `<span class="embn ${embInfo(x.f)[0]}">Embarazo: ${esc(embInfo(x.f)[1])}</span>` : ""}<button type="button" class="btn sm ghost" data-act="extraDel" data-k="${x.k}">Quitar</button></div>`;
+      }).join("")}
+      <div class="otroF"><input id="otroN" list="dlFarm" autocomplete="off" placeholder="Fármaco: elegí del maletín o escribilo" aria-label="Otro fármaco"><input id="otroD" autocomplete="off" placeholder="Dosis y vía: 1 g IM" aria-label="Dosis y vía"><button type="button" class="btn sm" data-act="otroAdd">Agregar como administrado</button></div>
+      <datalist id="dlFarm">${ops}</datalist></div>`;
+  }
   const CONDUCTA_MED = { adm: "Administrar en domicilio", vo: "Indicación por boca", no: "Sin medicación" };
+  /* La orden de Rx del trauma de miembro toma la zona marcada en la guía */
+  function rxTxt(t) {
+    if (!t.includes("{zona}")) return t;
+    const z = Array.isArray(S.g.tm_zona) && S.g.tm_zona.length ? listaY(S.g.tm_zona.map((x) => x.toLowerCase()), " y ") : "la zona afectada (completar)";
+    return t.replace("{zona}", z);
+  }
   function dosisCorta(t) { return String(t).split(/\.\s|\. /)[0].replace(/\.$/, ""); }
   const enDomicilio = () => S.flujo === "domicilio";
 
@@ -613,7 +723,7 @@
     const F = [];
     F.push(["Código", S.codigo ? CODIGOS[S.codigo].label : "—"]);
     F.push(["Edad / Sexo", `${S.hc.edad || "—"} / ${S.hc.sexo || "—"}${esNino() ? " · pediátrico" : ""}${S.pac.kg ? ` · ${S.pac.kg} kg` : ""}${S.pac.emb ? " · embarazada" : ""}`]);
-    F.push(["Horarios", `Llegada ${S.horas.llegada || "—"} · Salida ${S.horas.salida || "—"} · Llegada a destino ${S.horas.destino || "—"}`]);
+    F.push(["Horarios", horasTxt()]);
     const enfAct = respuestas([...itemsLetra("S"), ...itemsLetra("E"), ...itemsOpqrst(), ...itemsEsp()]);
     F.push(["Motivo de la consulta", p ? `${p.titulo}${S.texto && norm(S.texto) !== norm(p.titulo) ? ` (refiere: ${S.texto})` : ""}${enfAct.length ? ". " + enfAct.join(". ") : ""}` : "—"]);
     const antec = [S.hc.antec, ...respuestas([...itemsLetra("P"), ...itemsLetra("M"), ...itemsLetra("A"), ...itemsLetra("L")])].filter(Boolean);
@@ -632,13 +742,13 @@
     let dxTxt = "—", tto = [], meds = [];
     const dxp = presuntivosElegidos();
     if (enDomicilio() && dx) {
-      meds = medicacionDada(dx).map((r) => `${nombreFarmaco(r.f)} ${dosisCorta(r.dosis)}`);
-      const rx = [...recetaPedTxt(dx).map((t) => `Rp/ ${t}`), ...dx.receta.map((t) => `Rp/ ${t}`)];
+      meds = [...medicacionDada(dx).map((r) => `${nombreFarmaco(r.f)} ${dosisCorta(r.dosis)}`), ...extrasDados().map((x) => `${extraInfo(x).nombre} ${x.dosis}`)];
+      const rx = [...recetaPedTxt(dx).map((t) => `Rp/ ${t}`), ...dx.receta.map((t) => `Rp/ ${rxTxt(t)}`)];
       const mc = S.medConducta;
       const lineaMed = mc === "adm" ? (meds.length ? [`Se administra: ${meds.join("; ")}`] : ["No se administra medicación"])
         : mc === "vo" ? [rx.length ? "No se administra medicación parenteral. Indicación por boca, se autoadministra:" : "No se administra medicación. Indicación por boca, se autoadministra."]
         : mc === "no" ? ["Conducta sin medicación."] : [];
-      tto = [...lineaMed, ...(mc === "no" ? [] : rx), ...dx.medidas, ...dx.indicaciones];
+      tto = [...lineaMed, ...(mc === "no" ? [] : rx), ...ajustesElegidos().map((a) => `Medicación habitual: ${a.txt}`), ...dx.medidas, ...indicacionesDx(dx)];
     } else if (!enDomicilio() && p) {
       tto = ["Traslado. Soporte durante el traslado según protocolo."];
     }
@@ -655,6 +765,7 @@
     if (rojas.length) obs.push("Criterios de traslado: " + rojas.map((b) => b.texto).join("; "));
     if (amarillas.length) obs.push("Precauciones: " + amarillas.map((b) => b.texto).join("; "));
     if (S.override) obs.push("Manejo domiciliario pese a criterio de traslado: decisión médica.");
+    if (enDomicilio() && dx) { const it = interTxt(dx); if (it.length) obs.push("Interacciones con la medicación habitual: " + it.join("; ")); }
     if (enDomicilio() && dx) obs.push("Pautas de alarma explicadas: " + dx.alarma.filter((t) => !/^Llamar|^Ante cualquiera/.test(t)).join(" ") + ` Llamar al ${META.emergencias}.`);
     if (S.hc.obs) obs.push(S.hc.obs);
     F.push(["Observaciones", `RCP: ${S.hc.rcp ? "SÍ" : "NO"} · ECG: ${S.hc.ecg ? "SÍ" : "NO"}${obs.length ? " · " + obs.join(" · ") : ""}`]);
@@ -670,7 +781,7 @@
   function medRegistro(dx) {
     if (S.medConducta === "vo") return "Indicación VO (se autoadministra)";
     if (S.medConducta === "no") return "Sin medicación";
-    return dx ? medicacionDada(dx).map((r) => nombreFarmaco(r.f)).join("; ") : "";
+    return dx ? [...medicacionDada(dx).map((r) => nombreFarmaco(r.f)), ...extrasDados().map((x) => extraInfo(x).nombre)].join("; ") : "";
   }
   function filaRegistro() {
     const p = protocolo(), dx = dxActual(), d = new Date(S.inicio || Date.now());
@@ -690,7 +801,8 @@
       S.v.ta, S.v.fc, S.v.fr, S.v.sat, S.v.temp, S.v.gluc, S.v.gcs, "v" + META.version,
       esNino() ? "Pediátrico" : (S.pac.tipo === "adulto" || S.hc.edad ? "Adulto" : ""), S.pac.kg, S.pac.emb ? "Sí" : "",
       S.horas.llegada, S.horas.salida, S.horas.destino,
-      S.texto, xabTxt(), escalasTxt()
+      S.texto, xabTxt(), escalasTxt(),
+      MH.GRUPOS.filter((g) => gruposHab().has(g.id)).map((g) => g.ch).join("; "), ajustesElegidos().map((a) => a.txt).join("; ")
     ];
     return fila.map((x) => String(x == null ? "" : x).replace(/[\t\r\n]+/g, " ").trim());
   }
@@ -740,10 +852,10 @@
   }
   function itemHTML(it) {
     const v = S.g[it.id];
-    if (it.r === "tx") return `<label class="qi"><span class="qt">${esc(it.q)}</span><input data-gq="${it.id}" type="text" autocomplete="off" placeholder="${esc(it.ph || "")}" value="${esc(v || "")}"></label>`;
+    if (it.r === "tx") return `<label class="qi"><span class="qt">${esc(it.q)}</span><input data-gq="${it.id}" type="text" autocomplete="off" placeholder="${esc(it.ph || "")}" value="${esc(v || "")}">${it.id === "m_hab" ? `<span class="hint" id="mhDet">${esc(mhDetTxt())}</span>` : ""}</label>`;
     if (it.r === "sn") return `<div class="qi sn"><span class="qt">${esc(it.q)}</span><div class="qb">${["Sí", "No"].map((o) => `<button type="button" data-act="gq" data-id="${it.id}" data-val="${o}" aria-pressed="${v === o}"${(o === "Sí" && it.si) || (o === "No" && it.no) ? ' class="fl"' : ""}>${o}</button>`).join("")}</div>${it.txt && v === "Sí" ? `<input class="qd" data-gq="${it.id}_t" type="text" autocomplete="off" placeholder="${esc(it.txt)}" value="${esc(S.g[it.id + "_t"] || "")}">` : ""}${it.id === "a_alerg" && v === "Sí" ? `<span class="hint">Se cruza con la medicación del maletín.</span>` : ""}</div>`;
     const sel = Array.isArray(v) ? v : v ? [v] : [];
-    return `<div class="qi op"><span class="qt">${esc(it.q)}</span><div class="qo">${it.ops.map((o) => `<button type="button" data-act="gq" data-id="${it.id}" data-val="${esc(o)}" aria-pressed="${sel.includes(o)}"${it.fl && it.fl[o] ? ' class="fl"' : ""}>${esc(o)}</button>`).join("")}</div></div>`;
+    return `<div class="qi op"><span class="qt">${esc(it.q)}</span><div class="qo">${it.ops.map((o) => `<button type="button" data-act="gq" data-id="${it.id}" data-val="${esc(o)}" aria-pressed="${sel.includes(o)}"${it.fl && it.fl[o] ? ' class="fl"' : ""}>${esc(o)}</button>`).join("")}</div>${it.medhab ? `<span class="hint">Se cruza con el maletín y con el motivo: al decidir aparecen los ajustes transitorios.</span>` : ""}</div>`;
   }
   const cerrados = new Set();
   function bloque(id, titulo, its, cuerpo) {
@@ -772,7 +884,7 @@
   function escalaBody(k) {
     const e = ESC[k], r = S.esc[k] || {}, res = evalEscala(k);
     let h = e.como ? `<p class="hint">${esc(e.como)}</p>` : "";
-    if (e.tipo === "items") h += `<div class="group">${e.items.map((it, i) => `<label class="flag ${typeof it[1] === "string" ? (it[1] === "A" ? "rojo" : "amarillo") : "rojo"}"><input type="checkbox" data-act="escI" data-k="${k}" data-i="${i}" ${(r.sel || []).includes(i) ? "checked" : ""}><span class="box" aria-hidden="true"></span><span class="ft">${esc(it[0])}${typeof it[1] === "string" ? ` <em class="autot">${it[1] === "A" ? "riesgo alto" : "riesgo mediano"}</em>` : ""}</span></label>`).join("")}</div>`;
+    if (e.tipo === "items") h += `<div class="group">${e.items.map((it, i) => `<label class="flag ${e.marcaAmarillo ? "amarillo" : typeof it[1] === "string" ? (it[1] === "A" ? "rojo" : "amarillo") : "rojo"}"><input type="checkbox" data-act="escI" data-k="${k}" data-i="${i}" ${(r.sel || []).includes(i) ? "checked" : ""}><span class="box" aria-hidden="true"></span><span class="ft">${esc(it[0])}${typeof it[1] === "string" && !e.marcaAmarillo ? ` <em class="autot">${it[1] === "A" ? "riesgo alto" : "riesgo mediano"}</em>` : ""}</span></label>`).join("")}</div>`;
     if (e.tipo === "select") h += `<div class="rass">${e.ops.map(([v, t]) => `<button type="button" data-act="escS" data-k="${k}" data-val="${v}" aria-pressed="${r.v === v}"><b>${v > 0 ? "+" + v : v}</b><span>${esc(t)}</span></button>`).join("")}</div>`;
     if (e.tipo === "ortost") {
       const o = r.o || {};
@@ -824,14 +936,29 @@
   }
 
   /* ------------------------------------------------------------ fases de la atención y reloj de escena */
-  const FASES = [["inicio", "Motivo"], ["triage", "Evaluar"], ["decision", "Decidir"], ["hc", "Historia"]];
+  const FASES = [["inicio", "Motivo"], ["triage", "Evaluar"], ["decision", "Decidir"], ["hc", "HC"]];
   function fasesHTML() {
     const a = actual();
     if (!S.motivo || !["inicio", "triage", "derivacion", "domicilio", "hc"].includes(a)) return "";
     const pos = { inicio: 0, triage: 1, derivacion: 2, domicilio: 2, hc: 3 }[a];
     const decidida = S.flujo === "derivacion" || (S.flujo === "domicilio" && !!S.dx);
     const estado = (i) => (i === pos ? "act" : i < pos || (i === 2 && decidida && pos > 2) ? "ok" : "");
-    return `<div class="wrap fasesW"><div class="fases" aria-label="Fases de la atención">${FASES.map(([, t], i) => `<div class="fase ${estado(i)}"${i === pos ? ' aria-current="step"' : ""}><span>${t}</span></div>`).join("")}</div>${relojHTML()}</div>`;
+    const dest = destinosFase(), ant = pos === 3 ? dest[2] || "triage" : pos > 0 ? dest[pos - 1] : null, sig = pos < 3 ? dest[pos + 1] : null;
+    const flecha = (to, txt, lbl) => `<button type="button" class="fnav" data-act="fase" data-to="${to || ""}" aria-label="${lbl}"${to ? "" : " disabled"}>${txt}</button>`;
+    return `<div class="wrap fasesW">${flecha(ant, "‹", "Pantalla anterior")}<div class="fases" aria-label="Fases de la atención">${FASES.map(([, t], i) => {
+      const to = i !== pos ? dest[i] : null;
+      return to ? `<button type="button" class="fase ${estado(i)}" data-act="fase" data-to="${to}"><span>${t}</span></button>` : `<div class="fase ${estado(i)}"${i === pos ? ' aria-current="step"' : ""}><span>${t}</span></div>`;
+    }).join("")}</div>${flecha(sig, "›", "Pantalla siguiente")}${relojHTML()}</div>`;
+  }
+  /* A qué pantalla lleva cada fase sin rehacer nada: adelante solo a lo ya decidido.
+     Si cambiaron las banderas y la decisión ya no corresponde, hay que volver a decidir desde Evaluar. */
+  function destinosFase() {
+    const roja = tildadas("rojo").length > 0;
+    let dec = null;
+    if (S.flujo === "derivacion" && roja) dec = "derivacion";
+    if (S.flujo === "domicilio" && (!roja || S.override)) dec = "domicilio";
+    const hc = dec && (dec === "derivacion" || !!S.dx) ? "hc" : null;
+    return ["inicio", S.motivo ? "triage" : null, dec, hc];
   }
   const TRAUMA = ["tec_adulto", "trauma_escuela", "caida", "herida", "quemadura", "lumbar"];
   function relojRef() {
@@ -1028,8 +1155,8 @@
   const V = {};
 
   const FREC = {
-    adulto: ["hipoglucemia", "hiperglucemia", "hta", "hipotension", "mareo", "sensorio", "tec_adulto", "caida", "convulsion", "agitacion", "dolor_general", "metrorragia", "calor", "torax", "disnea", "abdomen", "sincope"],
-    nino: ["fiebre_ped", "trauma_escuela", "laringitis", "bronquiolitis", "conv_febril", "diarrea_ped", "convulsion", "herida"]
+    adulto: ["hipoglucemia", "hiperglucemia", "hta", "hipotension", "mareo", "sensorio", "tec_adulto", "caida", "convulsion", "agitacion", "dolor_general", "metrorragia", "calor", "torax", "disnea", "abdomen", "sincope", "trauma_miembro"],
+    nino: ["fiebre_ped", "trauma_escuela", "trauma_miembro", "laringitis", "bronquiolitis", "conv_febril", "diarrea_ped", "convulsion", "herida"]
   };
   function resultados() {
     const res = buscar(S.texto).slice(0, 5);
@@ -1080,7 +1207,7 @@
     <main class="wrap">
       ${p.general ? `<div class="alert warn"><p class="k">Manejo general · sin protocolo específico</p><p>Elegí el o los aparatos comprometidos para ver sus banderas. No reemplaza un protocolo específico: aplicá tu criterio.</p></div>
       <section><p class="label">Aparatos comprometidos</p><div class="chips">${window.SISTEMAS.map((x) => `<button data-act="sis" data-id="${x.id}" aria-pressed="${S.sistemas.has(x.id)}">${esc(x.nombre)}</button>`).join("")}</div></section>` : ""}
-      <div class="horas mini">${horaHTML("llegada", "Hora de llegada")}</div>
+      <div class="horas mini">${horaHTML("llegada", "Llegada al lugar")}</div>
       <div id="xabW">${xabHTML()}</div>
       <section><p class="label">Signos vitales</p>${vitalesHTML()}<div id="ixW">${indicesHTML()}</div><p class="hint" style="margin-top:8px">${esNino() ? "Pediátrico: la FC y la FR no se marcan solas porque dependen de la edad. Tocá FC o FR para ver la tabla." : "Al cargarlos se marcan solas las banderas que correspondan. Podés destildarlas."}</p></section>
       <div id="guiaW">${guiaHTML()}</div>
@@ -1119,6 +1246,7 @@
       <section><p class="label">Qué indica la guía</p>${conductaList(rojas)}</section>
       ${amar.length ? `<section><p class="label">Además, precauciones</p>${conductaList(amar)}</section>` : ""}
       <section><p class="label">Soporte vital para el traslado</p><ul class="list">${p.soporte.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></section>
+      <section><p class="label">Horarios del traslado</p>${horasHTML(["salida", "destino"])}</section>
       <section><p class="label">Preaviso al hospital · ATMIST</p><pre class="preaviso">${esc(preavisoTxt())}</pre>
         <div class="row-btns"><button class="btn sm" data-act="copiarPre">Copiar preaviso</button></div>
         <textarea id="prePlano" class="hc" hidden aria-label="Preaviso"></textarea></section>
@@ -1165,17 +1293,19 @@
         ${esPed() && kgPac() ? `<p class="hint">Dosis calculadas para ${esc(S.pac.kg)} kg. Verificá la concentración del envase.</p>` : ""}
         ${esNino() && !esPed() ? `<div class="alert warn"><p class="k">Paciente pediátrico</p><p>Las dosis de este protocolo son de adulto. Calculá por peso en la ficha de medicación pediátrica${S.pac.kg ? ` (${esc(S.pac.kg)} kg cargados)` : ""}.</p><div class="row-btns"><button class="btn sm primary" data-act="go" data-to="f-ped">Abrir medicación pediátrica</button></div></div>` : `<p class="hint">Tildado = administrado (pasa a la historia clínica). Los marcados "según cuadro" solo si corresponde.</p>
         ${S.pac.emb ? `<div class="alert warn"><p><b>Embarazada:</b> cada fármaco indica si se puede usar. Los contraindicados quedan sin tildar.</p></div>` : ""}
-        ${meds.length ? meds.map((r) => r.alergia ? `<div class="rx off"><b>${esc(nombreFarmaco(r.f))}</b><span class="note">Alergia declarada (${esc(S.g.a_alerg_t || "")}): no administrar.</span></div>` : r.bloq ? `<div class="rx off"><b>${esc(nombreFarmaco(r.f))}</b><span class="note">No indicado a esta edad. ${esc(r.edadTxt || "")}.</span></div>` : `<div class="rx${r.cond ? " cond" : ""}"><label class="given"><input type="checkbox" data-act="dado" data-key="${r.key}" ${dado(r) ? "checked" : ""}><span class="box" aria-hidden="true"></span><b>${esc(nombreFarmaco(r.f))}</b>${r.cond ? `<em class="condt">según cuadro</em>` : ""}</label><span class="pres">${esc(presentacion(r.f))}</span><span>${esc(r.dosis)}</span>${r.estado === "alt" ? `<span class="note">Sustituye a ${esc(nombreFarmaco(r.original))} (sin stock).</span>` : ""}${r.nota ? `<span class="note">${esc(r.nota)}</span>` : ""}${embInfo(r.f) ? `<span class="embn ${embInfo(r.f)[0]}">Embarazo: ${esc(embInfo(r.f)[1])}</span>` : ""}</div>`).join("")
-          : `<p class="hint">${dx.tratamiento.length ? "Ningún fármaco indicado está en el maletín. Ver bloque 3." : "Este cuadro no requiere medicación del maletín."}</p>`}`}`}
+        ${meds.length ? meds.map((r) => r.alergia ? `<div class="rx off"><b>${esc(nombreFarmaco(r.f))}</b><span class="note">Alergia declarada (${esc(S.g.a_alerg_t || "")}): no administrar.</span></div>` : r.contra ? `<div class="rx off"><b>${esc(nombreFarmaco(r.f))}</b><span class="note">${esc(r.inter.filter((x) => x.nivel === "no").map((x) => x.txt).join(" "))} No administrar.</span></div>` : r.bloq ? `<div class="rx off"><b>${esc(nombreFarmaco(r.f))}</b><span class="note">No indicado a esta edad. ${esc(r.edadTxt || "")}.</span></div>` : `<div class="rx${r.cond ? " cond" : ""}"><label class="given"><input type="checkbox" data-act="dado" data-key="${r.key}" ${dado(r) ? "checked" : ""}><span class="box" aria-hidden="true"></span><b>${esc(nombreFarmaco(r.f))}</b>${r.cond ? `<em class="condt">según cuadro</em>` : ""}</label><span class="pres">${esc(presentacion(r.f))}</span><span>${esc(r.dosis)}</span>${r.estado === "alt" ? `<span class="note">Sustituye a ${esc(nombreFarmaco(r.original))} (sin stock).</span>` : ""}${r.nota ? `<span class="note">${esc(r.nota)}</span>` : ""}${r.inter.map((x) => `<span class="embn prec">${esc(x.txt)}</span>`).join("")}${embInfo(r.f) ? `<span class="embn ${embInfo(r.f)[0]}">Embarazo: ${esc(embInfo(r.f)[1])}</span>` : ""}</div>`).join("")
+          : `<p class="hint">${dx.tratamiento.length ? "Ningún fármaco indicado está en el maletín. Ver bloque 3." : "Este cuadro no requiere medicación del maletín."}</p>`}
+        ${extraHTML()}`}`}
       </div></article>
       <article class="block"><h2><span class="n">2</span>Indicaciones al paciente</h2><div class="body">
-        ${dx.medidas.length || dx.indicaciones.length ? `<div><h3>Indicaciones</h3><ul>${[...dx.medidas, ...dx.indicaciones].map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}
+        ${dx.medidas.length || dx.indicaciones.length ? `<div><h3>Indicaciones</h3><ul>${[...dx.medidas, ...indicacionesDx(dx)].map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}
         ${(dx.recetaPed || []).length ? `<div><h3>Para indicar${kgPac() ? ` · ${esc(S.pac.kg)} kg` : ""}</h3><div class="pdg">${dx.recetaPed.map((x) => {
           if (edadBloquea(x)) return `<div class="pd off"><div class="pdh"><b>${esc(x.n)}</b></div><p class="pdx">No indicado a esta edad. ${esc(x.edadTxt)}.</p></div>`;
           const c = kgPac() ? calcPed(x.kg, kgPac()) : null;
           return `<div class="pd"><div class="pdh"><b>${esc(x.n)}</b></div>${c ? `<div class="pdd"><span class="big">${esc(c.dosis)}</span><span>${esc(x.kg.via || "")}</span></div>${c.ml.map((m) => `<span class="pdm">${esc(m)}</span>`).join("")}` : `<span class="pdm">Cargá el peso para calcular</span>`}<span class="pdf">${esc(x.kg.frec || "")}</span>${x.edadTxt ? `<span class="pdn">${esc(x.edadTxt)}.</span>` : ""}${x.nota ? `<span class="pdn">${esc(x.nota)}</span>` : ""}</div>`;
         }).join("")}</div></div>` : ""}
-        ${dx.receta.length ? `<div><h3>Prescripción</h3>${esNino() && !esPed() ? `<p class="embn no">Dosis de adulto: ajustar por peso.</p>` : ""}${S.pac.emb ? `<p class="embn prec">Embarazada: revisá la receta. AINE (ibuprofeno, diclofenac) contraindicados desde la semana 20; IECA contraindicados siempre.</p>` : ""}<ul>${dx.receta.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}
+        ${dx.receta.length ? `<div><h3>Prescripción</h3>${esNino() && !esPed() ? `<p class="embn no">Dosis de adulto: ajustar por peso.</p>` : ""}${S.pac.emb ? `<p class="embn prec">Embarazada: revisá la receta. AINE (ibuprofeno, diclofenac) contraindicados desde la semana 20; IECA contraindicados siempre.</p>` : ""}<ul>${dx.receta.map((t) => `<li>${esc(rxTxt(t))}</li>`).join("")}</ul>${interReceta(dx).map((x) => `<p class="embn prec">${esc(x.txt)}</p>`).join("")}</div>` : ""}
+        ${ajustesHTML()}
         <div><h3>Pautas de alarma</h3><ul>${dx.alarma.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>
       </div></article>
       <article class="block"><h2><span class="n">3</span>Guía vs. maletín</h2><div class="body">
@@ -1201,7 +1331,7 @@
     <main class="wrap">
       <p class="hint">Mismo orden que la planilla en papel. El interrogatorio, el examen y las escalas que cargaste en la evaluación ya están incluidos: acá solo se completa lo que falte. Los datos filiatorios van a mano. La atención se registra sola en la planilla.</p>
       <section class="form"><p class="label">Paciente</p><div class="pac">${pacienteHTML()}</div></section>
-      <section class="form"><p class="label">Horarios</p><div class="horas">${horaHTML("llegada", "Llegada")}${horaHTML("salida", "Salida")}${horaHTML("destino", "Llegada a destino")}</div></section>
+      <section class="form"><p class="label">Horarios</p>${horasHTML()}</section>
       <section class="form"><p class="label">Antec. de enferm. y medicación actual</p><textarea data-hc="antec" rows="2" aria-label="Antecedentes y medicación actual" placeholder="Ej. HTA, DBT2. Enalapril 10 mg/día">${esc(S.hc.antec)}</textarea></section>
       <section class="form"><p class="label">Signos vitales</p>${vitalesHTML()}</section>
       <section class="form"><p class="label">Hallazgos</p>${hall("cv", "Cardiovascular")}${hall("resp", "Respiratorio")}${hall("abd", "Abdomen")}${hall("neuro", "Neurológico")}</section>
@@ -1218,7 +1348,36 @@
     </main>
     ${bar(`<button class="btn" data-act="copiar">Copiar HC</button><button class="btn primary" data-act="nuevo">Nueva HC</button>`)}`;
   };
-  function horaHTML(k, l) {
+  /* Horarios: siempre en el orden en que pasan. Sin traslado no hay llegada a destino. */
+  const conTraslado = () => S.flujo === "derivacion";
+  const HORAS_TXT = () => ({
+    llegada: ["Llegada al lugar", "El móvil llega al domicilio o a la vía pública"],
+    salida: conTraslado() ? ["Salida con el paciente", "Sale del lugar hacia el hospital"] : ["Fin de la atención", "Se retira del lugar"],
+    destino: ["Llegada al hospital", "Llega al centro de destino"]
+  });
+  function minutos(a, b) {
+    if (!/^\d{1,2}:\d{2}$/.test(a || "") || !/^\d{1,2}:\d{2}$/.test(b || "")) return null;
+    const m = (x) => { const [h, mi] = x.split(":").map(Number); return h * 60 + mi; };
+    return (m(b) - m(a) + 1440) % 1440;
+  }
+  function horasDurTxt() {
+    const out = [], e = minutos(S.horas.llegada, S.horas.salida), t = conTraslado() ? minutos(S.horas.salida, S.horas.destino) : null;
+    if (e !== null) out.push(e > 720 ? "Revisá: el fin es anterior a la llegada" : `${e} min en el lugar`);
+    if (t !== null) out.push(t > 720 ? "Revisá: la llegada al hospital es anterior a la salida" : `${t} min de traslado`);
+    return out.join(" · ");
+  }
+  function horasHTML(claves) {
+    const T = HORAS_TXT();
+    const ks = (claves || ["llegada", "salida", "destino"]).filter((k) => k !== "destino" || conTraslado());
+    return `<div class="horas pasos">${ks.map((k, i) => horaHTML(k, T[k][0], T[k][1], i + 1)).join("")}<p class="hint" id="horasDur">${esc(horasDurTxt())}</p></div>`;
+  }
+  function horasTxt() {
+    const T = HORAS_TXT(), ks = ["llegada", "salida", ...(conTraslado() ? ["destino"] : [])];
+    const d = horasDurTxt();
+    return ks.map((k) => `${T[k][0]} ${S.horas[k] || "—"}`).join(" · ") + (d ? ` (${d})` : "");
+  }
+  function horaHTML(k, l, sub, n) {
+    if (sub) return `<div class="hora paso"><span class="pn">${n}</span><span class="pl">${esc(l)}<small>${esc(sub)}</small></span><input type="time" data-hora="${k}" value="${esc(S.horas[k])}" aria-label="${esc(l)}"><button type="button" class="btn sm" data-act="ahora" data-k="${k}">Ahora</button></div>`;
     return `<div class="hora"><span>${esc(l)}</span><input type="time" data-hora="${k}" value="${esc(S.horas[k])}" aria-label="${esc(l)}"><button type="button" class="btn sm" data-act="ahora" data-k="${k}">Ahora</button></div>`;
   }
   function previewHC() {
@@ -1601,18 +1760,34 @@
     }).catch(() => {});
   }
 
-  function refrescarTriage() {
+  /* Reemplaza el contenido solo si cambió: así un toque en curso no pierde su botón. */
+  function setHTML(el, html) {
+    if (!el) return;
+    const t = document.createElement("div"); t.innerHTML = html;
+    if (t.innerHTML !== el.innerHTML) el.innerHTML = html;
+  }
+  /* Las flechas dependen de las banderas: se actualizan sin redibujar si no cambiaron */
+  function refrescarFases() {
+    const fw = $(".fasesW"); if (!fw) return;
+    const t = document.createElement("div"); t.innerHTML = fasesHTML();
+    const n = t.firstElementChild; if (!n) return;
+    const sinReloj = (el) => el.outerHTML.replace(/<div class="reloj[\s\S]*?<\/div>/, "");
+    if (sinReloj(n) !== sinReloj(fw)) fw.replaceWith(n);
+  }
+  function refrescarTriage(sinGuia) {
+    refrescarFases();
     $$("input[data-act=flag]").forEach((i) => {
       i.checked = S.banderas.has(i.dataset.id);
       const ft = i.parentElement.querySelector(".ft .autot");
       if (S.auto.has(i.dataset.id) && !ft) i.parentElement.querySelector(".ft").insertAdjacentHTML("beforeend", ` <em class="autot">automático</em>`);
       if (!S.auto.has(i.dataset.id) && ft) ft.remove();
     });
-    const nav = $(".bar .wrap"); if (nav && actual() === "triage") nav.innerHTML = barTriage();
-    const xw = $("#xabW"); if (xw) xw.innerHTML = xabHTML();
-    const iw = $("#ixW"); if (iw) iw.innerHTML = indicesHTML();
-    const gw = $("#guiaW"); if (gw && !gw.contains(document.activeElement)) gw.innerHTML = guiaHTML();
+    const nav = $(".bar .wrap"); if (nav && actual() === "triage") setHTML(nav, barTriage());
+    setHTML($("#xabW"), xabHTML());
+    setHTML($("#ixW"), indicesHTML());
+    const gw = $("#guiaW"); if (!sinGuia && gw && !gw.contains(document.activeElement)) gw.innerHTML = guiaHTML();
   }
+  function refrescarDur() { const d = $("#horasDur"); if (d) d.textContent = horasDurTxt(); }
   function refrescarHC() {
     const pv = $("#hcPrev"); if (pv) pv.innerHTML = previewHC();
     const ta = $("#hcPlano"); if (ta) ta.value = textoHC();
@@ -1626,6 +1801,16 @@
     if (a === "flag" || a === "stock" || a === "stockP" || a === "dado" || a === "tecf" || a === "embStock" || a === "escI") return;
     switch (a) {
       case "back": back(); break;
+      case "fase": if (b.dataset.to) go(b.dataset.to); break;
+      case "otroAdd": {
+        const n = ($("#otroN").value || "").trim(), d = ($("#otroD").value || "").trim();
+        if (!n) { toast("Escribí o elegí el fármaco"); $("#otroN").focus(); break; }
+        if (!d) { toast("Escribí la dosis y la vía"); $("#otroD").focus(); break; }
+        const m = BASE.find((x) => norm(x.nombre) === norm(n));
+        S.extra.push({ k: "x" + Date.now().toString(36), f: m ? m.id : "", n: m ? "" : n, dosis: d, dado: true });
+        render(true); guardarCaso(); break;
+      }
+      case "extraDel": S.extra = S.extra.filter((x) => x.k !== b.dataset.k); render(true); guardarCaso(); break;
       case "go": go(b.dataset.to); break;
       case "sis": {
         const id = b.dataset.id;
@@ -1639,7 +1824,7 @@
       case "ptipo": S.pac.tipo = S.pac.tipo === b.dataset.val ? "" : b.dataset.val; if (S.pac.tipo !== "nino") S.pac.kg = ""; else S.pac.emb = false; syncPals(); refrescarPaciente(); refrescarHC(); if (actual() === "triage") { aplicarVitales(); refrescarTriage(); } guardarCaso(); break;
       case "psexo": S.hc.sexo = S.hc.sexo === b.dataset.val ? "" : b.dataset.val; if (S.hc.sexo !== "F") S.pac.emb = false; refrescarPaciente(); refrescarHC(); guardarCaso(); break;
       case "pemb": S.pac.emb = !S.pac.emb; refrescarPaciente(); if (actual() === "domicilio") render(true); refrescarHC(); guardarCaso(); break;
-      case "ahora": { const d = new Date(); S.horas[b.dataset.k] = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; $$(`input[data-hora="${b.dataset.k}"]`).forEach((i) => { i.value = S.horas[b.dataset.k]; }); refrescarHC(); guardarCaso(); break; }
+      case "ahora": { const d = new Date(); S.horas[b.dataset.k] = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; $$(`input[data-hora="${b.dataset.k}"]`).forEach((i) => { i.value = S.horas[b.dataset.k]; }); refrescarHC(); refrescarDur(); guardarCaso(); break; }
       case "retomar": if (S.retomable) retomarCaso(S.retomable); break;
       case "descartar": S.retomable = null; borrarCaso(); render(); break;
       case "nota": abrirNota(); break;
@@ -1747,7 +1932,8 @@
       case "copiarPre": copiar(preavisoTxt(), "prePlano", "Preaviso copiado"); break;
       case "gotModo": FS.got.modo = b.dataset.val; render(true); break;
       case "gotTu": FS.got.tu = b.dataset.val; render(true); break;
-      case "motivo": S.caseId = S.caseId || "A" + Date.now().toString(36).toUpperCase(); S.inicio = S.inicio || Date.now(); S.motivo = b.dataset.id; if (protocolo() && protocolo().ped && !S.pac.tipo) S.pac.tipo = "nino"; S.sistemas.clear(); S.banderas.clear(); S.auto.clear(); S.off.clear(); S.autoG.clear(); S.override = false; S.dx = null; aplicarVitales(); go("triage"); break;
+      case "motivo": if (S.motivo && b.dataset.id === S.motivo) { go("triage"); break; }
+        S.caseId = S.caseId || "A" + Date.now().toString(36).toUpperCase(); S.inicio = S.inicio || Date.now(); S.motivo = b.dataset.id; if (protocolo() && protocolo().ped && !S.pac.tipo) S.pac.tipo = "nino"; S.sistemas.clear(); S.banderas.clear(); S.auto.clear(); S.off.clear(); S.autoG.clear(); S.override = false; S.dx = null; aplicarVitales(); go("triage"); break;
       case "evaluar":
         S.override = false; S.dx = null; S.dxSel = null;
         if (tildadas("rojo").length) { S.hc.paciente = ""; go("derivacion"); }
@@ -1795,6 +1981,8 @@
     } else if (a === "tecf") { t.checked ? S.tec.f.add(t.dataset.id) : S.tec.f.delete(t.dataset.id); const y = window.scrollY; $("#tecOut").innerHTML = tecOut(); window.scrollTo(0, y); }
     else if (a === "embStock") { FS.embStock = t.checked; $("#embOut").innerHTML = embOut(); }
     else if (a === "dado") { S.dados[t.dataset.key] = t.checked; }
+    else if (a === "ajuste") { S.ajustes[t.dataset.key] = t.checked; render(true); }
+    else if (a === "extraDado") { const x = S.extra.find((y) => y.k === t.dataset.k); if (x) x.dado = t.checked; }
     else if (a === "escI") {
       const k = t.dataset.k, i = Number(t.dataset.i), sel = new Set(S.esc[k].sel || []);
       t.checked ? sel.add(i) : sel.delete(i);
@@ -1805,6 +1993,7 @@
     else if (a === "stockP") { const d = M.propios.find((x) => x.id === t.dataset.id); if (d) d.enStock = t.checked; saveMaletin(); }
   });
 
+  let tMH = null;
   document.addEventListener("input", (e) => {
     const t = e.target;
     if (t.id === "q") { S.texto = t.value; $("#res").innerHTML = resultados(); }
@@ -1824,7 +2013,11 @@
       if (actual() === "triage") { aplicarVitales(); refrescarTriage(); } else if (actual() === "herramientas") { const iw = $("#ixW"); if (iw) iw.innerHTML = indicesHTML(); } else refrescarHC();
     }
     else if (t.dataset.hc) { S.hc[t.dataset.hc] = t.value; refrescarHC(); }
-    else if (t.dataset.gq) { S.g[t.dataset.gq] = t.value; }
+    else if (t.dataset.gq) { S.g[t.dataset.gq] = t.value; if (t.dataset.gq === "m_hab") {
+      const d = $("#mhDet"); if (d) d.textContent = mhDetTxt();
+      /* Las banderas se actualizan mientras escribe, no al salir del campo: al salir, el toque iría a un botón que se redibuja. */
+      clearTimeout(tMH); tMH = setTimeout(() => { if (S.motivo && actual() === "triage") { aplicarGuia(); refrescarTriage(true); } }, 500);
+    } }
     else if (t.dataset.dxotro) { S.dxOtro = t.value; refrescarHC(); }
     else if (t.dataset.ort) {
       const k = t.dataset.k, v = t.value.replace(/[^0-9]/g, ""); if (v !== t.value) t.value = v;
@@ -1843,7 +2036,7 @@
       if (t.dataset.rd) return;
       if (actual() === "triage") { aplicarVitales(); refrescarTriage(); } else refrescarHC();
     }
-    else if (t.dataset.hora) { S.horas[t.dataset.hora] = t.value; refrescarHC(); }
+    else if (t.dataset.hora) { S.horas[t.dataset.hora] = t.value; refrescarHC(); refrescarDur(); }
     else if (t.id === "sheetUrl") { try { localStorage.setItem(KEY_SHEET, t.value.trim()); } catch (err) { /* nada */ } }
     else if (t.id === "envioUrl") { try { localStorage.setItem(KEY_ENVIO, t.value.trim()); } catch (err) { /* nada */ } }
     else if (t.id === "kg" || t.id === "edad") {

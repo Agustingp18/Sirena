@@ -648,3 +648,26 @@ body { font-family: var(--font-ui); font-feature-settings: "kern"; }
 /* 2.6: conducta con la medicación */
 .seg.conmed { display: grid; grid-template-columns: 1fr; gap: 6px; margin-bottom: 10px; }
 .seg.conmed button { min-height: 52px; border-radius: var(--r); text-align: left; padding: 0 16px; }
+
+/* ---------------------------------------------------------------- 2.8: navegación entre fases */
+.fasesW { gap: 6px; }
+.fnav { flex: none; width: 38px; height: 44px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); color: var(--fg); font-size: 24px; line-height: 1; display: grid; place-items: center; padding: 0; }
+.fnav:disabled { opacity: .3; }
+button.fase { background: none; border: 0; padding: 0; margin: 0; text-align: left; min-height: 44px; align-content: center; cursor: pointer; }
+.fasesW .fase { min-height: 44px; align-content: center; letter-spacing: .02em; }
+.fasesW .reloj b { font-size: 18px; }
+
+/* ---------------------------------------------------------------- 2.8: horarios en orden */
+.hora.paso { grid-template-columns: auto 1fr auto; grid-template-areas: "pn pl pl" ". in bt"; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; row-gap: 8px; }
+.hora.paso .pn { grid-area: pn; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 700 13px var(--font-num); background: var(--bg); border: 1px solid var(--line); }
+.hora.paso .pl { grid-area: pl; display: grid; gap: 2px; font-weight: 600; min-width: 0; }
+.hora.paso .pl small { font-weight: 400; color: var(--muted); font-size: 13px; line-height: 1.25; }
+.hora.paso input { grid-area: in; width: 100%; }
+.hora.paso .btn { grid-area: bt; }
+#horasDur:empty { display: none; }
+
+/* ---------------------------------------------------------------- 2.8: otro fármaco */
+.otro { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 12px; }
+.otroF { display: grid; gap: 8px; }
+.otroF input { height: 48px; border-radius: var(--r); border: 1px solid var(--line); background: var(--bg); color: inherit; padding: 0 12px; font: inherit; min-width: 0; }
+.otro .rx .btn.ghost { justify-self: start; margin-top: 4px; }

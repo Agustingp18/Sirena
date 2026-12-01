@@ -25,6 +25,7 @@ sirena/   (todos los archivos en la raíz, sin carpetas: así se suben fácil de
 ├── protocolos_pediatricos.js 5 motivos pediátricos con dosis por peso
 ├── protocolos_frecuentes.js 9 motivos frecuentes (v2.0) y banderas XABCDE
 ├── presuntivos.js           Diagnósticos presuntivos: sindrómico por motivo y sospechas por bandera, con CIE-10
+├── medhab.js                Medicación habitual (v2.7): grupos, ajustes transitorios e interacciones
 ├── guias.js                 Guía por motivo: SAMPLE, OPQRST, preguntas clave, constatar y escalas
 ├── apps_script.gs           Script para la planilla (envío automático; no lo usa la app)
 ├── manejo_general.js        Banderas por aparato y tratamiento sintomático
@@ -68,6 +69,25 @@ Primera vez en el teléfono: cargar el maletín real (pantalla Maletín) y pegar
 5. **Decisión**: traslado (con preaviso ATMIST para copiar) o domicilio.
 
 Todo lo cargado arma la historia clínica en el orden del papel. Al final, la app propone hasta 3 diagnósticos presuntivos redactados en forma sindrómica, con lo que justifica el traslado como "a descartar" y su código CIE-10; se pueden sacar, agregar o escribir otro. Las alergias declaradas bloquean el fármaco del maletín.
+
+## Versión 2.8 (notas de uso real)
+
+- **Flechas ‹ › entre fases** (Motivo · Evaluar · Decidir · HC). También se puede tocar el nombre de una fase. Hacia adelante solo lleva a lo ya decidido, sin borrar nada; si cambiaron las banderas, hay que volver a decidir desde Evaluar. Elegir de nuevo el mismo motivo no reinicia la atención.
+- **Horarios en orden:** 1. Llegada al lugar; 2. Salida con el paciente (o Fin de la atención si queda en domicilio); 3. Llegada al hospital, solo si hay traslado. Muestra los minutos en el lugar y de traslado, y avisa si una hora quedó antes que la anterior. En la pantalla de traslado se cargan la salida y la llegada al hospital.
+- **Motivo "Trauma de miembro"** (tobillo, pie, rodilla, brazo, muñeca): banderas PHTLS, reglas de Ottawa (tobillo, pie y rodilla) y dos diagnósticos. El de sospecha de fractura deja la orden de radiografía con la zona marcada. "Esguince" y "torcedura" pasan de "Lumbar / trauma" a este motivo.
+- **Otro fármaco:** en "Administrar en domicilio" se puede agregar otro fármaco del maletín (con autocompletado) o escrito, con dosis y vía. Pasa por alergias e interacciones, y va a la historia y a la planilla.
+
+## Medicación habitual (versión 2.7)
+
+En el SAMPLE (letra M) la medicación habitual se marca por grupo (IECA, diurético, metformina, anticoagulante…) o se escribe: la app reconoce el grupo por el nombre del fármaco. Con eso:
+
+- **Marca las banderas** que ya marcaban las preguntas equivalentes (por ejemplo, antihipertensivos en la hipotensión o sulfonilureas en la hipoglucemia).
+- **Sugiere ajustes transitorios** hasta que lo vea su médico, según el motivo: no tomar el antihipertensivo con presión baja; "días de enfermedad" con vómitos, diarrea o calor (metformina, IECA, ARA II, diuréticos, AINE, gliflozinas, sulfonilureas); retomar el antihipertensivo abandonado en la HTA; advertencias con insulina, corticoides o psicofármacos. No propone titulaciones. **Ninguno se indica hasta que el médico lo tilda**; lo tildado pasa a la indicación, la historia y la planilla.
+- **Cruza con el maletín y la receta**, igual que las alergias: AINE con anticoagulantes o con IECA, ARA II y diuréticos; metoclopramida con antiparkinsonianos y nitratos con sildenafil (bloquean el fármaco); benzodiacepinas u opioides sumados; corticoides en diabéticos.
+
+Cada regla muestra su fuente. Las de "días de enfermedad" (KDIGO 2024) y benzodiacepinas con opioides (FDA) no tienen todavía fuente argentina: están marcadas como tales.
+
+La planilla suma dos columnas al final: **AN** "Medicación habitual (grupos)" y **AO** "Ajuste medicación habitual". Hay que escribir esos encabezados en la hoja Registro; el script no cambia.
 
 ## Diseño (versión 2.4)
 

@@ -38,7 +38,7 @@
    ========================================================================= */
 
 window.APP_META = {
-  version: "2.6.0",
+  version: "2.8.0",
   planilla: "", // link a la planilla de registro: se carga desde la app (pantalla Registro), no en el código público
   estado: "Borrador — validar con Dirección Médica antes de uso asistencial",
   emergencias: "107 (SAME) · 911",
@@ -425,7 +425,7 @@ window.PROTOCOLOS = [
     id: "lumbar", cie10: "M54.5", snomed: "",
     titulo: "Dolor lumbar / trauma leve",
     corto: "Lumbar / trauma",
-    keywords: ["lumbar", "lumbalgia", "espalda", "cintura", "trauma", "golpe", "caida", "caída", "contusion", "contusión", "esguince", "torcedura", "ciatica", "ciática"],
+    keywords: ["lumbar", "lumbalgia", "espalda", "cintura", "trauma", "golpe", "caida", "caída", "contusion", "contusión", "ciatica", "ciática"],
     fuentes: ["PHTLS", "SAME", "SAE"],
     banderas: [
       { id: "l1", nivel: "rojo", texto: "Retención o incontinencia urinaria / anestesia en silla de montar", conducta: "Sospecha de síndrome de cauda equina: traslado." },
