@@ -9,6 +9,11 @@
    Copiar el link que termina en /exec y pegarlo en Sirena → Registro →
    Envío automático.
 
+   Clave (desde la 2.10): Configuración del proyecto (engranaje) → Propiedades
+   del script → Agregar propiedad: CLAVE = una frase larga que solo vos sepas.
+   Poner la misma en Sirena → Registro → Clave. Si la propiedad no existe el
+   script sigue aceptando todo (para no cortar el envío), pero la app avisa.
+
    Qué hace: recibe filas sin datos personales y las escribe en la hoja
    Registro o Notas. Si una fila con el mismo ID ya existe, la actualiza en
    lugar de duplicarla. Responde con los ID guardados para que el teléfono
@@ -17,9 +22,18 @@
 
 const HOJAS = { Registro: "Registro", Notas: "Notas" };
 
-/* Prueba de conexión desde la app (botón "Probar conexión"). */
-function doGet() {
-  return json_({ ok: true, planilla: SpreadsheetApp.getActive().getName() });
+/* Clave guardada en las propiedades del script, nunca en el código. */
+function clave_() { return PropertiesService.getScriptProperties().getProperty("CLAVE") || ""; }
+function estadoClave_(recibida) {
+  const c = clave_();
+  if (!c) return "falta";
+  return String(recibida || "") === c ? "ok" : "mal";
+}
+
+/* Prueba de conexión desde la app (botón "Probar conexión"). Sin la clave no dice el nombre de la planilla. */
+function doGet(e) {
+  const est = estadoClave_(e && e.parameter && e.parameter.clave);
+  return json_({ ok: true, clave: est, planilla: est === "mal" ? "" : SpreadsheetApp.getActive().getName() });
 }
 
 function doPost(e) {
@@ -27,6 +41,7 @@ function doPost(e) {
   lock.waitLock(20000);
   try {
     const d = JSON.parse(e.postData.contents);
+    if (estadoClave_(d.clave) === "mal") return json_({ ok: false, error: "clave incorrecta" });
     const nombre = HOJAS[d.hoja];
     if (!nombre || !Array.isArray(d.filas)) return json_({ ok: false, error: "datos inválidos" });
     const hoja = SpreadsheetApp.getActive().getSheetByName(nombre);
@@ -39,7 +54,7 @@ function doPost(e) {
     d.filas.slice(0, 500).forEach((f) => {
       if (!Array.isArray(f) || !f[0]) return;
       // Texto plano: nada que empiece con = + @ se interpreta como fórmula.
-      const fila = f.slice(0, 60).map((x) => {
+      const fila = f.slice(0, 80).map((x) => {
         const t = String(x == null ? "" : x).slice(0, 2000);
         return /^[=+@]/.test(t) ? "'" + t : t;
       });

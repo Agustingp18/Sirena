@@ -22,7 +22,7 @@
     "Paciente", "Internación / derivación", "Medicación administrada", "Faltantes del maletín", "RCP", "ECG",
     "TA", "FC", "FR", "SatO2", "T° axilar", "Glucemia", "Glasgow", "Versión app",
     "Tipo paciente", "Peso (kg)", "Embarazo", "Hora llegada", "Hora salida", "Hora llegada destino",
-    "Motivo escrito", "XABCDE", "Escalas", "Medicación habitual (grupos)", "Ajuste medicación habitual"];
+    "Motivo escrito", "XABCDE", "Escalas", "Medicación habitual (grupos)", "Ajuste medicación habitual", "Contenido usado"];
   const ESC = window.ESCALAS;
 
   const CODIGOS = {
@@ -231,7 +231,7 @@
     let enviadas = 0;
     try {
       for (const [hoja, filas] of lote) {
-        const r = await fetch(url, { method: "POST", body: JSON.stringify({ hoja, filas }) });
+        const r = await fetch(url, { method: "POST", body: JSON.stringify({ hoja, filas, clave: claveEnvio() }) });
         const j = await r.json();
         if (!j || !j.ok) throw new Error((j && j.error) || "respuesta inválida");
         const ok = new Set(j.ids || []);
@@ -256,6 +256,48 @@
       if (actual() === "registro" && (!foco || document.activeElement.id !== "envioUrl")) render(true);
     }
   }
+  /* Clave compartida con el script de la planilla: sin ella, cualquiera que consiga el link podría escribir filas. */
+  const KEY_CLAVE = "sirena.registro.clave";
+  const claveEnvio = () => { try { return localStorage.getItem(KEY_CLAVE) || ""; } catch (e) { return ""; } };
+
+  /* Filtro de datos identificables en texto libre: DNI, CUIL, teléfonos y correos no salen del teléfono.
+     Se aplica solo a lo que se envía a la planilla; la historia clínica en pantalla no se toca. */
+  const DATO_BORRADO = "[dato borrado]";
+  function limpiarDatos(t) {
+    return String(t == null ? "" : t)
+      .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, DATO_BORRADO)
+      .replace(/(?:\+?\d[\s.-]?){6,}\d/g, DATO_BORRADO);
+  }
+  const tieneDatos = (t) => limpiarDatos(t) !== String(t == null ? "" : t);
+
+  /* Trazabilidad del contenido: estado de revisión del motivo y una huella (hash corto) de todo lo que
+     se usó para decidir (banderas, guía, diagnósticos, recetas). Si alguien cambia una coma del
+     protocolo, la huella cambia: así se sabe qué versión exacta vio el médico en esa atención. */
+  const REV = (window.REVISIONES || { motivos: {} }).motivos;
+  const huellas = {};
+  function fnv(txt) { let h = 0x811c9dc5; for (let i = 0; i < txt.length; i++) { h ^= txt.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16).padStart(8, "0"); }
+  function huella(id) {
+    if (huellas[id]) return huellas[id];
+    const p = id === "general" ? { id, sistemas: window.SISTEMAS, dx: window.SINTOMATICOS } : P.find((x) => x.id === id);
+    if (!p) return "";
+    const dxs = (p.diagnosticos || p.dx || []).map((d) => d.id);
+    const rx = {}; dxs.forEach((d) => { if (RX.ESQ[d]) rx[d] = RX.ESQ[d]; });
+    const fn = (k, v) => (typeof v === "function" ? v.toString() : v);
+    return (huellas[id] = fnv(JSON.stringify([p, (window.GUIAS || {})[id] || null, rx], fn)));
+  }
+  const ESTADO_REV = { borrador: "Borrador", revisado: "Revisado", aprobado: "Aprobado" };
+  function revision(id) { const r = REV[id] || {}; return { estado: ESTADO_REV[r.estado] ? r.estado : "borrador", fecha: r.fecha || "", revisor: r.revisor || "", nota: r.nota || "" }; }
+  function contenidoTxt() {
+    if (!S.motivo) return "";
+    const r = revision(S.motivo);
+    return `${S.motivo}@${huella(S.motivo)} · ${ESTADO_REV[r.estado]}${r.fecha ? " " + r.fecha : ""}`;
+  }
+  function revisionHTML() {
+    if (!S.motivo) return "";
+    const r = revision(S.motivo);
+    return `<p class="rev ${r.estado}">Contenido: <b>${ESTADO_REV[r.estado]}</b>${r.estado === "borrador" ? " · sin revisión institucional" : ""}${r.fecha ? ` · ${esc(r.fecha)}` : ""}${r.revisor ? ` · ${esc(r.revisor)}` : ""} · huella ${huella(S.motivo)}</p>`;
+  }
+
   function ultimoEnvio() {
     let t = 0; try { t = Number(localStorage.getItem(KEY_ULT)) || 0; } catch (e) { t = 0; }
     if (!t) return "todavía no se envió nada";
@@ -939,8 +981,10 @@
       esNino() ? "Pediátrico" : (S.pac.tipo === "adulto" || S.hc.edad ? "Adulto" : ""), S.pac.kg, S.pac.emb ? "Sí" : "",
       S.horas.llegada, S.horas.salida, S.horas.destino,
       S.texto, xabTxt(), escalasTxt(),
-      MH.GRUPOS.filter((g) => gruposHab().has(g.id)).map((g) => g.ch).join("; "), ajustesElegidos().map((a) => a.txt).join("; ")
+      MH.GRUPOS.filter((g) => gruposHab().has(g.id)).map((g) => g.ch).join("; "), ajustesElegidos().map((a) => a.txt).join("; "),
+      contenidoTxt()
     ];
+    [7, 16, 17, 18, 36, 37].forEach((i) => { fila[i] = limpiarDatos(fila[i]); });
     return fila.map((x) => String(x == null ? "" : x).replace(/[\t\r\n]+/g, " ").trim());
   }
   /* La atención se registra sola mientras se usa: no hay que guardarla al final de la guardia.
@@ -1353,6 +1397,7 @@
       ${amarP.length ? `<section><p class="label">Banderas amarillas · ${esc(p.corto)}</p><div class="group">${amarP.map(flagHTML).join("")}</div></section>` : ""}
       <section><p class="label">Contexto</p><div class="group">${flagHTML(U.find((u) => u.id === "u_red"))}</div></section>
       <p class="hint">Las respuestas y las escalas marcan solas las banderas (dicen "automático"). Fuentes: ${p.fuentes.join(" · ")} · PHTLS (XABCDE, SAMPLE, OPQRST)</p>
+      ${revisionHTML()}
     </main>
     ${bar(barTriage())}`;
   };
@@ -1548,12 +1593,47 @@
       <section class="form"><p class="label">Envío automático</p>
         <p class="hint">Pegá el link de la aplicación web del script de la planilla (termina en /exec). Queda guardado solo en este teléfono.</p>
         <input id="envioUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(urlEnvio())}" aria-label="Link del envío automático">
+        <p class="hint">Clave: la misma que pusiste en el script (Propiedades del script → CLAVE).</p>
+        <input id="envioClave" type="password" autocomplete="off" placeholder="Clave del envío" value="${esc(claveEnvio())}" aria-label="Clave del envío automático">
         ${urlEnvio() ? `<div class="row-btns"><button class="btn sm" data-act="probarEnvio">Probar conexión</button></div>` : ""}
         ${envioError ? `<p class="hint">Último error: ${esc(envioError)}</p>` : ""}
       </section>
-      <p class="hint">Sirena versión ${esc(META.version)}</p>
+      <p class="hint">Sirena versión ${esc(META.version)} · <a href="#terminos">Términos de uso</a></p>
     </main>
     ${bar(`<button class="btn" data-act="back">Volver</button>`)}`;
+  };
+
+  /* Términos de uso: se aceptan una vez por versión de los términos. Si cambian, se vuelven a pedir. */
+  const KEY_TERM = "sirena.terminos", TERMINOS_V = "1";
+  const terminosOk = () => { try { return localStorage.getItem(KEY_TERM) === TERMINOS_V; } catch (e) { return true; } };
+  V.terminos = () => {
+    const ok = terminosOk();
+    return `${header("Términos de uso", { back: ok, chip: false })}
+    <main class="wrap terminos">
+      <p class="lead">Sirena es una herramienta de <b>apoyo a la decisión</b> para médicos de emergencias prehospitalarias. Leé esto antes de usarla.</p>
+      <section><p class="label">Qué es y qué no es</p><ul>
+        <li>Sugiere banderas rojas, conducta, diagnósticos presuntivos, dosis y un modelo de receta según protocolos publicados. <b>La decisión es siempre del médico actuante</b>, que puede apartarse de cualquier sugerencia.</li>
+        <li>No es una historia clínica. La historia clínica legal es la que completás según las normas de tu institución.</li>
+        <li>No emite recetas ni órdenes: arma un modelo para copiar. La receta válida es la que firmás vos por el medio que corresponda.</li>
+        <li>No reemplaza la regulación médica, el 107 ni el 911.</li>
+      </ul></section>
+      <section><p class="label">Estado del contenido</p><ul>
+        <li>${esc(META.estado)}.</li>
+        <li>Cada motivo muestra si está en borrador, revisado o aprobado, con fecha. Cada atención registra la huella del contenido usado.</li>
+        <li>Las fuentes son argentinas siempre que existen; cuando no, se marcan como «no argentina».</li>
+      </ul></section>
+      <section><p class="label">Datos</p><ul>
+        <li>No cargues nombre, DNI, domicilio, teléfono ni obra social. Si se escapa un DNI, teléfono o correo en un texto, se borra antes de enviar a la planilla.</li>
+        <li>La atención en curso queda en este teléfono para poder retomarla y se borra a las 12 h.</li>
+        <li>El registro sin datos personales se envía a la planilla que configures, con una clave.</li>
+      </ul></section>
+      <section><p class="label">Uso</p><ul>
+        <li>Versión de prueba para uso personal del autor. No distribuir sin autorización.</li>
+        <li>Si algo falla o falta, anotalo con el lápiz: esas notas mejoran la herramienta.</li>
+      </ul></section>
+      <p class="hint">Términos versión ${TERMINOS_V} · Sirena ${esc(META.version)}</p>
+    </main>
+    ${ok ? bar(`<button class="btn" data-act="back">Volver</button>`) : bar(`<button class="btn primary" data-act="aceptarTerminos">Leí y acepto</button>`)}`;
   };
 
   V.maletin = () => {
@@ -1838,6 +1918,7 @@
   function actual() {
     const h = location.hash.replace("#", "") || "inicio";
     if (h.startsWith("f-")) return fichaActual() ? "ficha" : "herramientas";
+    if (!terminosOk()) return "terminos";
     if (!V[h]) return "inicio";
     if (["triage", "derivacion", "domicilio", "hc"].includes(h) && !protocolo()) return "inicio";
     if (h === "derivacion" && !tildadas("rojo").length) return "triage";
@@ -1860,6 +1941,7 @@
     const s = actual();
     if (s === "ficha") return go("herramientas");
     if (s === "registro") return go(prev === s ? "inicio" : prev);
+    if (s === "terminos") return go("registro");
     if (s === "hc") return go(S.flujo || "triage");
     if (s === "domicilio") return go(S.override ? "derivacion" : "triage");
     if (s === "derivacion") return go("triage");
@@ -1877,7 +1959,7 @@
       <section class="hoja-p" role="dialog" aria-modal="true" aria-labelledby="hojaT">
         <header><h2 id="hojaT">Anotar un problema</h2><button type="button" class="back" data-act="hojaX" aria-label="Cerrar">×</button></header>
         <div class="hoja-b">
-          <p class="hint">Qué falló, qué faltó o qué te hizo perder tiempo. Se guarda con la pantalla y la hora, sin datos del paciente.</p>
+          <p class="hint">Qué falló, qué faltó o qué te hizo perder tiempo. Se guarda con la pantalla y la hora, sin datos del paciente. Si se escapa un DNI, teléfono o correo, se borra antes de enviar.</p>
           <textarea id="notaTxt" class="hc" rows="4" placeholder="Ej. faltó el motivo dolor de oído en niños"></textarea>
           <button type="button" class="btn primary" data-act="notaOk">Guardar nota</button>
         </div>
@@ -1976,6 +2058,7 @@
       case "psexo": S.hc.sexo = S.hc.sexo === b.dataset.val ? "" : b.dataset.val; if (S.hc.sexo !== "F") S.pac.emb = false; refrescarPaciente(); refrescarHC(); guardarCaso(); break;
       case "pemb": S.pac.emb = !S.pac.emb; refrescarPaciente(); if (actual() === "domicilio") render(true); refrescarHC(); guardarCaso(); break;
       case "ahora": { const d = new Date(); S.horas[b.dataset.k] = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; $$(`input[data-hora="${b.dataset.k}"]`).forEach((i) => { i.value = S.horas[b.dataset.k]; }); refrescarHC(); refrescarDur(); guardarCaso(); break; }
+      case "aceptarTerminos": try { localStorage.setItem(KEY_TERM, TERMINOS_V); } catch (err) { /* nada */ } go("inicio"); break;
       case "retomar": if (S.retomable) retomarCaso(S.retomable); break;
       case "descartar": S.retomable = null; borrarCaso(); render(); break;
       case "nota": abrirNota(); break;
@@ -1984,7 +2067,7 @@
         if (t.trim()) {
           const d = new Date(), p = protocolo();
           NOTAS.push([`N${Date.now().toString(36)}`, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`,
-            actual(), p ? p.titulo : "", t.trim().replace(/[\t\r\n]+/g, " "), META.version]);
+            actual(), p ? p.titulo : "", limpiarDatos(t.trim().replace(/[\t\r\n]+/g, " ")), META.version]);
           saveNotas(); toast("Nota guardada"); setTimeout(() => enviarPendientes(false), 300);
         }
         cerrarHoja(); if (actual() === "registro") render(true); break;
@@ -2039,7 +2122,13 @@
       case "probarEnvio": {
         const u = urlEnvio();
         if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)) { toast("El link tiene que ser de script.google.com"); break; }
-        fetch(u + (u.includes("?") ? "&" : "?") + "ping=1").then((r) => r.json()).then((j) => { envioError = ""; toast(j && j.ok ? `Conectado a "${j.planilla || "la planilla"}"` : "Respondió, pero no es el script de Sirena"); if (j && j.ok && REG.length) enviarPendientes(false); else render(true); })
+        fetch(u + (u.includes("?") ? "&" : "?") + "ping=1&clave=" + encodeURIComponent(claveEnvio())).then((r) => r.json()).then((j) => {
+          envioError = "";
+          if (!j || !j.ok) toast("Respondió, pero no es el script de Sirena");
+          else if (j.clave === "falta") { envioError = "el script de la planilla no tiene clave: actualizalo (ver README)"; toast("Conectado, pero el script no tiene clave"); }
+          else if (j.clave === "mal") { envioError = "la clave no coincide con la del script"; toast("La clave no coincide"); }
+          else toast(`Conectado a "${j.planilla || "la planilla"}"`);
+          if (j && j.ok && j.clave !== "mal" && REG.length) enviarPendientes(false); else render(true); })
           .catch(() => { envioError = "no responde: revisá el link y que la implementación sea para «Cualquier persona»"; render(true); toast("No se pudo conectar"); });
         break;
       }
@@ -2192,6 +2281,7 @@
     else if (t.dataset.hora) { S.horas[t.dataset.hora] = t.value; refrescarHC(); refrescarDur(); }
     else if (t.id === "sheetUrl") { try { localStorage.setItem(KEY_SHEET, t.value.trim()); } catch (err) { /* nada */ } }
     else if (t.id === "envioUrl") { try { localStorage.setItem(KEY_ENVIO, t.value.trim()); } catch (err) { /* nada */ } }
+    else if (t.id === "envioClave") { try { localStorage.setItem(KEY_CLAVE, t.value.trim()); } catch (err) { /* nada */ } }
     else if (t.id === "kg" || t.id === "edad") {
       S.pals[t.id] = t.value;
       const po = $("#palsOut"); if (po) po.innerHTML = palsOut();
@@ -2247,8 +2337,12 @@
     document.body.appendChild(nav);
   }
   if (!document.getElementById("hoja")) { const h = document.createElement("div"); h.id = "hoja"; h.hidden = true; document.body.appendChild(h); }
+  /* Una atención sin terminar se puede retomar hasta 12 h después; pasado ese tiempo se borra del teléfono.
+     La fila del registro (sin datos personales) queda igual. */
+  const VIDA_CASO = 12 * 3600 * 1000;
   const pendiente = leerCaso();
-  if (pendiente && pendiente.motivo) S.retomable = pendiente;
+  if (pendiente && pendiente.motivo && Date.now() - (pendiente.guardado || 0) < VIDA_CASO) S.retomable = pendiente;
+  else if (pendiente) borrarCaso();
   render();
   document.addEventListener("change", guardarCaso);
   document.addEventListener("input", guardarCaso);

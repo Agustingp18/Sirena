@@ -32,7 +32,10 @@ sirena/   (todos los archivos en la raíz, sin carpetas: así se suben fácil de
 ├── manejo_general.js        Banderas por aparato y tratamiento sintomático
 ├── maletin.js               Catálogo editable del maletín
 ├── soporte_vital.js         BLS · ACLS · PALS · PHTLS + calculadora pediátrica
-└── fichas.js                Fichas: pediatría por peso, intubación, TEC pediátrico, preeclampsia, embarazo
+├── fichas.js                Fichas: pediatría por peso, intubación, TEC pediátrico, preeclampsia, embarazo
+├── revisiones.js            Estado de revisión de cada motivo (v2.10): lo completa el comité de contenido
+├── pruebas/                 Pruebas automáticas (v2.10): integridad del contenido y flujos en navegador
+└── .github/workflows/       Corre las pruebas en cada subida y publica solo si pasan
 ```
 
 ## Publicar en GitHub Pages (gratis)
@@ -70,6 +73,28 @@ Primera vez en el teléfono: cargar el maletín real (pantalla Maletín) y pegar
 5. **Decisión**: traslado (con preaviso ATMIST para copiar) o domicilio.
 
 Todo lo cargado arma la historia clínica en el orden del papel. Al final, la app propone hasta 3 diagnósticos presuntivos redactados en forma sindrómica, con lo que justifica el traslado como "a descartar" y su código CIE-10; se pueden sacar, agregar o escribir otro. Las alergias declaradas bloquean el fármaco del maletín.
+
+## Versión 2.10 (cimientos para escalar)
+
+- **Términos de uso**: se aceptan la primera vez y se releen desde Registro. Si cambian, se vuelven a pedir.
+- **Clave en el envío**: el script de la planilla rechaza filas sin la clave. Se configura en dos lugares:
+  1. Apps Script → Configuración del proyecto → Propiedades del script → `CLAVE` = una frase larga.
+     Pegar también el `apps_script.gs` nuevo e implementar una versión nueva (mismo link).
+  2. Sirena → Registro → Clave: la misma frase.
+  Mientras el script no tenga clave, sigue aceptando todo y la app avisa al probar la conexión.
+- **Filtro de datos**: DNI, CUIL, teléfonos y correos escritos en texto libre se reemplazan por `[dato borrado]` antes de salir del teléfono (motivo escrito, XABCDE, paciente, internación, medicación y notas). La historia en pantalla no se toca.
+- **Atención sin terminar**: se puede retomar hasta 12 h; después se borra del teléfono.
+- **Contenido usado** (columna AP): motivo, huella del contenido y estado de revisión, por ejemplo `hta@a6b9192c · Borrador`. La huella cambia si cambia cualquier cosa del protocolo, la guía o el recetario de ese motivo.
+- **`revisiones.js`**: una línea por motivo con estado (borrador, revisado, aprobado), fecha y revisor. La pantalla del motivo lo muestra. Las pruebas fallan si un motivo aprobado no tiene fecha y revisor.
+
+### Pruebas automáticas
+
+```
+pip install playwright && python -m playwright install chromium
+bash pruebas/correr.sh
+```
+
+En GitHub corren solas en cada subida (pestaña **Actions**). Para que **no se publique nada que falle**: Settings → Pages → Source: **GitHub Actions** (una sola vez). Si queda en "Deploy from a branch", las pruebas corren igual pero solo avisan.
 
 ## Recetario (versión 2.9)
 
