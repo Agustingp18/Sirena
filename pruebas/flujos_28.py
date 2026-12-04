@@ -119,7 +119,6 @@ try:
     check("Alergia declarada (tramadol)" in pg.inner_text(".otro"), "alergia bloquea el fármaco escrito")
     pg.evaluate("location.hash='hc'"); pg.wait_for_selector('#hcPlano', state='attached')
     check("Tramadol" not in pg.eval_on_selector('#hcPlano', 'e => e.value').split("TTO")[1].split("\n")[0], "fármaco bloqueado no va a la historia")
-    pg.screenshot(path="/home/claude/tests/hc28.png", full_page=False)
     check(not errs, f"errores consola alergia: {errs}")
     b.close()
 finally:

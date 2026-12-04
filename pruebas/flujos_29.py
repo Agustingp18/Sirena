@@ -48,7 +48,6 @@ try:
     hoja = pg.inner_text('#rxHoja')
     check("Rp/ Amoxicilina 500 mg comprimidos" in hoja and "Tomar 1 comprimido de 875 mg" in hoja and "consultar de inmediato" in hoja.lower(), "hoja para copiar con indicación editada")
     check("A mano: nombre, DNI" in hoja, "hoja recuerda completar a mano")
-    pg.screenshot(path="/home/claude/tests/s4_hoja.png")
     pg.click('#rxHoja [data-act=rxCerrar]'); pg.wait_for_timeout(100)
     check(pg.query_selector('#rxHoja') is None, "cierra la hoja")
     check(not errs, f"errores faringitis: {errs}")
