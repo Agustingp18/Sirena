@@ -1,12 +1,12 @@
 /* Service worker de Sirena.
    Con conexión: siempre trae la versión más nueva de GitHub y la guarda.
    Sin conexión: usa la copia guardada. Así la app nunca queda pegada a una versión vieja. */
-const CACHE = "sirena-v25";
+const CACHE = "sirena-v26";
 const ARCHIVOS = [
   "./",
   "./index.html",
   "./styles.css",
-  "./app.js",
+  "./app_datos.js", "./app_estado.js", "./app_motor.js", "./app_recetario.js", "./app_hc.js", "./app_ui.js", "./app_vistas.js", "./app_eventos.js",
   "./maletin.js",
   "./protocolos.js",
   "./protocolos_ampliados.js",

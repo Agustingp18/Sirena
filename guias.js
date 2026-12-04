@@ -3,7 +3,7 @@
    -------------------------------------------------------------------------
    BORRADOR — REQUIERE VALIDACIÓN DE LA DIRECCIÓN MÉDICA.
    Estructura de la evaluación (herramientas de uso diario en prehospitalaria):
-     · Evaluación primaria XABCDE  [PHTLS]      → en app.js, con banderas generales
+     · Evaluación primaria XABCDE  [PHTLS]      → en app_motor.js, con banderas generales
      · Interrogatorio SAMPLE        [PHTLS]      → común a todos los motivos
      · Dolor: OPQRST                [PHTLS]      → en los motivos con dolor
      · Preguntas clave del motivo y qué constatar, con escalas validadas

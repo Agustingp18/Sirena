@@ -18,7 +18,15 @@ Flujo: **código de despacho + motivo → banderas rojas → derivación o resol
 
 ```
 sirena/   (todos los archivos en la raíz, sin carpetas: así se suben fácil desde la web de GitHub)
-├── index.html · styles.css · app.js
+├── index.html · styles.css
+├── app_datos.js             Constantes, columnas de la planilla y valores normales
+├── app_estado.js            Estado de la atención, guardado, registro y envío, privacidad y huella del contenido
+├── app_motor.js             Motor clínico: búsqueda, signos vitales → banderas, NEWS2, guía, alergias, medicación habitual
+├── app_recetario.js         Recetario: esquemas, bloqueos, dosis por peso, hoja para copiar
+├── app_hc.js                Historia clínica, presuntivos y fila del registro
+├── app_ui.js                Piezas de interfaz: evaluación, escalas, fases, contador de FC y FR
+├── app_vistas.js            Pantallas
+├── app_eventos.js           Navegación, eventos y arranque (va último)
 ├── sw.js · manifest.webmanifest · icon-192.png · icon-512.png · icon-maskable-512.png
 ├── protocolos.js            10 motivos base: banderas, soporte, diagnósticos, tratamientos
 ├── protocolos_ampliados.js  20 motivos frecuentes más
@@ -73,6 +81,13 @@ Primera vez en el teléfono: cargar el maletín real (pantalla Maletín) y pegar
 5. **Decisión**: traslado (con preaviso ATMIST para copiar) o domicilio.
 
 Todo lo cargado arma la historia clínica en el orden del papel. Al final, la app propone hasta 3 diagnósticos presuntivos redactados en forma sindrómica, con lo que justifica el traslado como "a descartar" y su código CIE-10; se pueden sacar, agregar o escribir otro. Las alergias declaradas bloquean el fármaco del maletín.
+
+## Versión 2.11 (código ordenado)
+
+- `app.js` (2.350 líneas) quedó repartido en 8 archivos `app_*.js` por tema. Se cargan en orden desde `index.html` y comparten los mismos nombres, así que no hace falta compilar nada. El código es idéntico token por token al de la 2.10: solo cambió dónde vive cada parte.
+- Prueba nueva `flujos_211.py`: abre todas las pantallas, sin caso y con un caso en curso, y falla ante cualquier error de JavaScript o archivo faltante.
+- Corregido: abrir `#ficha` sin indicar cuál rompía la pantalla, y abrir una ficha por su link salteaba los términos de uso.
+- GitHub Actions actualizado a versiones con Node 24 (sin el aviso de Node 20).
 
 ## Versión 2.10 (cimientos para escalar)
 
