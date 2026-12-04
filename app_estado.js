@@ -14,7 +14,7 @@ function estadoInicial() {
   Object.assign(S, {
     codigo: null, motivo: null, texto: "", caseId: null, inicio: null, retomable: null, flujo: null,
     banderas: new Set(), auto: new Set(), off: new Set(), sistemas: new Set(),
-    override: false, dx: null,
+    override: false, dx: null, rcp: null, rcpEq: null,
     v: S.vt && Date.now() - S.vt < 30 * 60000 ? S.v : { ta: "", tas: "", tad: "", fc: "", fr: "", sat: "", temp: "", gluc: "", gcs: "", arm: "", o2: false },
     vt: S.vt && Date.now() - S.vt < 30 * 60000 ? S.vt : 0,
     g: {}, esc: {}, xab: { ok: false, t: "", open: "" }, autoG: new Set(), dxSel: null, dxOtro: "", vRef: [], medConducta: "",
@@ -181,7 +181,9 @@ function revision(id) { const r = REV[id] || {}; return { estado: ESTADO_REV[r.e
 function contenidoTxt() {
   if (!S.motivo) return "";
   const r = revision(S.motivo);
-  return `${S.motivo}@${huella(S.motivo)} · ${ESTADO_REV[r.estado]}${r.fecha ? " " + r.fecha : ""}`;
+  let t = `${S.motivo}@${huella(S.motivo)} · ${ESTADO_REV[r.estado]}${r.fecha ? " " + r.fecha : ""}`;
+  if (S.rcp && window.RCP_GUIADA) { const q = revision("rcp_guiada"); t += ` · rcp_guiada@${fnv(JSON.stringify(window.RCP_GUIADA))} · ${ESTADO_REV[q.estado]}`; }
+  return t;
 }
 function revisionHTML() {
   if (!S.motivo) return "";

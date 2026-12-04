@@ -61,6 +61,7 @@ window.REVISIONES = {
     "bronquiolitis"           : { estado: "borrador", fecha: "", revisor: "", nota: "" }, // Bronquiolitis y sibilancias del lactante
     "conv_febril"             : { estado: "borrador", fecha: "", revisor: "", nota: "" }, // Convulsión febril
     "diarrea_ped"             : { estado: "borrador", fecha: "", revisor: "", nota: "" }, // Diarrea y vómitos en el niño
+    "rcp_guiada"              : { estado: "borrador", fecha: "", revisor: "", nota: "" }, // RCP guiada del adulto (rcp_guiada.js)
     "general"                 : { estado: "borrador", fecha: "", revisor: "", nota: "" }, // Manejo general por aparato
   }
 };

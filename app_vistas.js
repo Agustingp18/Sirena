@@ -351,8 +351,12 @@ V.soporte = () => {
   };
   const tiles = (d) => `<div class="tiles">${d.map((t) => `<div class="tile"><b>${esc(t.v)}</b><span>${esc(t.l)}</span></div>`).join("")}</div>`;
   const pasos = (d) => `<ol class="steps">${d.map((s) => `<li><span class="key">${esc(s.k)}</span><span>${esc(s.t)}</span></li>`).join("")}</ol>`;
+  const guiada = S.rcp && rcpActiva()
+    ? `<button type="button" class="btn primary big rgo" data-act="rcpVolver">RCP en curso · ${mmss((Date.now() - S.rcp.inicio) / 1000)} · volver</button>`
+    : `<button type="button" class="btn primary big rgo" data-act="rcpVolver">RCP guiada · adulto</button><p class="hint">Reloj, metrónomo, fármacos y rotación de compresores para el líder del equipo.</p>`;
   return `${header("RCP · Soporte vital", { chip: false, back: false })}
     <main class="wrap">
+      ${guiada}
       ${SV.map((c) => `<details class="sv"${c.id === "rcp_adulto" && S.codigo === "rojo" ? " open" : ""}>
         <summary><span class="dot ${c.tono}"></span>${esc(c.titulo)}<span class="src">${esc(c.fuente)}</span></summary>
         <div class="body">

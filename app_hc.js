@@ -155,6 +155,7 @@ function camposHC() {
   if (enDomicilio() && dx) { const it = interTxt(dx); if (it.length) obs.push("Interacciones con la medicación habitual: " + it.join("; ")); }
   if (enDomicilio() && dx) obs.push("Pautas de alarma explicadas: " + dx.alarma.filter((t) => !/^Llamar|^Ante cualquiera/.test(t)).join(" ") + ` Llamar al ${META.emergencias}.`);
   if (S.hc.obs) obs.push(S.hc.obs);
+  if (S.rcp) { F.push(["Reanimación", rcpResumen()]); F.push(["Registro de RCP", rcpLineas().join(" · ")]); }
   F.push(["Observaciones", `RCP: ${S.hc.rcp ? "SÍ" : "NO"} · ECG: ${S.hc.ecg ? "SÍ" : "NO"}${obs.length ? " · " + obs.join(" · ") : ""}`]);
   F.push(["Paciente", S.hc.paciente || "—"]);
   F.push(["Internación / Derivación", S.hc.intern || "—"]);
@@ -183,8 +184,8 @@ function filaRegistro() {
     p && p.general ? "Manejo general" : "Protocolo específico",
     presuntivosElegidos().join("; "), (presuntivos()[0] || {}).c || "", dom ? dx.snomed : "",
     tildadas("rojo").map((b) => b.texto).join("; "), tildadas("amarillo").map((b) => b.texto).join("; "),
-    conductaTxt(), S.hc.paciente, S.hc.intern, dom ? medRegistro(dx) : "", falt.join("; "),
-    S.hc.rcp ? "Sí" : "No", S.hc.ecg ? "Sí" : "No",
+    conductaTxt(), S.hc.paciente, S.hc.intern, [dom ? medRegistro(dx) : "", rcpMedTxt()].filter(Boolean).join("; "), falt.join("; "),
+    S.hc.rcp ? (S.rcp ? "Sí · " + rcpResumen() : "Sí") : "No", S.hc.ecg ? "Sí" : "No",
     S.v.ta, S.v.fc, S.v.fr, S.v.sat, S.v.temp, S.v.gluc, S.v.gcs, "v" + META.version,
     esNino() ? "Pediátrico" : (S.pac.tipo === "adulto" || S.hc.edad ? "Adulto" : ""), S.pac.kg, S.pac.emb ? "Sí" : "",
     S.horas.llegada, S.horas.salida, S.horas.destino,

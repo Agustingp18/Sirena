@@ -220,7 +220,7 @@ function abrirHoja(k) {
 }
 function cerrarHoja() {
   const eraEscala = !!$("#escB");
-  pararContador(); pantallaEncendida(location.hash === "#soporte");
+  pararContador(); pantallaEncendida(location.hash === "#soporte" || location.hash === "#paro" || rcpActiva());
   if (eraEscala && actual() === "triage") setTimeout(() => { aplicarGuia(); refrescarTriage(); const gw = $("#guiaW"); if (gw) gw.innerHTML = guiaHTML(); }, 0); const h = $("#hoja"); if (h) { h.hidden = true; h.innerHTML = ""; } document.body.classList.remove("lock"); }
 
 /* ------------------------------------------------------------ contador de FC y FR */

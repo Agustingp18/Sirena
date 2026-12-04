@@ -703,3 +703,79 @@ button.fase { background: none; border: 0; padding: 0; margin: 0; text-align: le
 .terminos .lead { font-size: 16px; line-height: 1.45; margin: 6px 0 14px; }
 .terminos section { margin-bottom: 16px; }
 .hint a { color: inherit; text-decoration: underline; }
+
+/* 2.12 — RCP guiada */
+.rcp .lead { font-size: 16px; color: var(--muted); margin: 6px 0 14px; }
+.btn.big { min-height: 64px; font-size: 19px; font-weight: 700; width: 100%; margin-top: 12px; }
+.rgo { margin: 8px 0 6px; }
+.req { display: grid; gap: 8px; margin-bottom: 10px; }
+.reqp { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+.reqp b { display: block; }
+.reqp span { color: var(--muted); font-size: 14px; }
+.rhead { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; padding: 10px 0 8px; background: var(--bg); }
+.rclk, .rcomp { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; text-align: center; }
+.rclk span, .rcomp span { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.rclk b { font: 700 34px/1.1 var(--font-num); }
+.rclk.cic.pre { border-color: var(--amarillo); background: var(--amarillo-bg); }
+.rclk.cic.pre b { color: var(--amarillo); }
+.rcomp b { font: 700 30px/1.15 var(--font-num); display: block; }
+.rcomp b.vent { color: var(--verde); font-size: 17px; line-height: 2.1; font-family: var(--font-ui); }
+.rcomp b.late { animation: rlate .18s ease-out; }
+@keyframes rlate { from { transform: scale(1.18); } to { transform: scale(1); } }
+.rquien { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 16px; margin: 2px 0 10px; }
+.rquien .rsnd { margin-left: auto; }
+.rpre { margin: 0 0 10px; }
+.rcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; margin: 0 0 12px; }
+.rcard.desf { border-color: var(--rojo); background: var(--rojo-bg); }
+.rcard.rce { border-color: var(--verde); }
+.rq { font-size: 26px; margin: 2px 0 12px; }
+.rritmos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rritmos button { min-height: 84px; text-align: left; padding: 10px 12px; border-radius: var(--r); border: 2px solid var(--line); background: var(--surface-2); }
+.rritmos button b { display: block; font-size: 22px; }
+.rritmos button span { font-size: 13px; color: var(--muted); }
+.rritmos button.desf { border-color: var(--rojo); }
+.rritmos button.nodesf { border-color: var(--muted); }
+.rritmos button.org { grid-column: 1 / -1; border-color: var(--verde); }
+.rbig2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.btn.rok { border-color: var(--verde); color: var(--verde); }
+.btn.rno { border-color: var(--rojo); color: var(--rojo); }
+.rtars { display: grid; gap: 8px; }
+.rtar { border: 1px solid var(--line); border-left-width: 6px; border-radius: var(--r); padding: 10px 12px; background: var(--surface-2); }
+.rtar.ahora { border-color: var(--rojo); background: var(--rojo-bg); }
+.rtar.pronto { border-color: var(--amarillo); background: var(--amarillo-bg); }
+.rtar.info { opacity: .85; }
+.rtt b { display: block; font-size: 18px; }
+.rtt span { display: block; font-size: 14px; color: var(--muted); }
+.rtt .chip { display: inline-block; margin: 4px 0; }
+.rta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.rchk { display: grid; gap: 8px; margin: 6px 0; }
+.rchk button { display: flex; align-items: flex-start; gap: 10px; text-align: left; min-height: 52px; padding: 10px 12px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface-2); }
+.rchk button .box { flex: 0 0 22px; height: 22px; border: 2px solid var(--muted); border-radius: 3px; margin-top: 1px; }
+.rchk button[aria-pressed="true"] .box { background: var(--verde); border-color: var(--verde); }
+.rchk button[aria-pressed="true"] { border-color: var(--verde); }
+.rchk button small { display: block; color: var(--muted); font-size: 14px; }
+.rmas { margin: 0 0 12px; }
+.rmas summary { cursor: pointer; padding: 10px 0; color: var(--muted); }
+.retco { display: flex; gap: 8px; }
+.retco input { flex: 1; min-height: 48px; padding: 0 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r); }
+.rcal { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: 15px; }
+.rbar { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.rlog { list-style: none; margin: 0; padding: 0; }
+.rlog li { display: grid; grid-template-columns: auto auto 1fr; gap: 4px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.rlog li b { font-family: var(--font-num); }
+.rlog li span { color: var(--muted); font-family: var(--font-num); }
+.rlog li p { margin: 0; }
+.rlog li.desc p, .rlog li.fin p { color: var(--rojo); }
+.rlog li.farm p { color: var(--amarillo); }
+.rlog li.rce p { color: var(--verde); }
+.rquien .rsnd { margin-left: auto; min-width: 52px; }
+.rcard .hint { margin: 10px 0 0; }
+.rcard .btn { width: 100%; margin-top: 10px; }
+.rcard .rta .btn, .rcard .retco .btn { width: auto; margin-top: 0; }
+.rritmos button { min-height: 72px; padding: 8px 12px; }
+.rritmos button b { font-size: 20px; }
+.rq { font-size: 24px; margin: 0 0 10px; }
+.rhead { padding: 6px 0 6px; }
+.rclk b { font-size: 30px; }
+.rquien { flex-wrap: nowrap; }
+.rquien > span { flex: 1; min-width: 0; }

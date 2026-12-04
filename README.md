@@ -26,6 +26,7 @@ sirena/   (todos los archivos en la raíz, sin carpetas: así se suben fácil de
 ├── app_hc.js                Historia clínica, presuntivos y fila del registro
 ├── app_ui.js                Piezas de interfaz: evaluación, escalas, fases, contador de FC y FR
 ├── app_vistas.js            Pantallas
+├── app_rcp.js               RCP guiada: reloj, metrónomo, ritmos, fármacos, rotación, posparo y registro (v2.12)
 ├── app_eventos.js           Navegación, eventos y arranque (va último)
 ├── sw.js · manifest.webmanifest · icon-192.png · icon-512.png · icon-maskable-512.png
 ├── protocolos.js            10 motivos base: banderas, soporte, diagnósticos, tratamientos
@@ -41,6 +42,7 @@ sirena/   (todos los archivos en la raíz, sin carpetas: así se suben fácil de
 ├── maletin.js               Catálogo editable del maletín
 ├── soporte_vital.js         BLS · ACLS · PALS · PHTLS + calculadora pediátrica
 ├── fichas.js                Fichas: pediatría por peso, intubación, TEC pediátrico, preeclampsia, embarazo
+├── rcp_guiada.js            Contenido de la RCP guiada del adulto: tiempos, dosis, Hs y Ts, posparo (v2.12)
 ├── revisiones.js            Estado de revisión de cada motivo (v2.10): lo completa el comité de contenido
 ├── pruebas/                 Pruebas automáticas (v2.10): integridad del contenido y flujos en navegador
 └── .github/workflows/       Corre las pruebas en cada subida y publica solo si pasan
@@ -81,6 +83,23 @@ Primera vez en el teléfono: cargar el maletín real (pantalla Maletín) y pegar
 5. **Decisión**: traslado (con preaviso ATMIST para copiar) o domicilio.
 
 Todo lo cargado arma la historia clínica en el orden del papel. Al final, la app propone hasta 3 diagnósticos presuntivos redactados en forma sindrómica, con lo que justifica el traslado como "a descartar" y su código CIE-10; se pueden sacar, agregar o escribir otro. Las alergias declaradas bloquean el fármaco del maletín.
+
+## Versión 2.12 (RCP guiada del adulto)
+
+Pedido de uso real: después de la práctica de ACLS con simuladores, una guía para el líder del equipo durante el paro.
+
+- **Pestaña RCP → "RCP guiada · adulto".** Se arma el equipo con un toque (enfermero/a y médico/a; se puede sumar un familiar o testigo que solo comprime) y "Empezar RCP" arranca el reloj.
+- **Arriba, siempre a la vista:** tiempo del paro, cuenta regresiva del ciclo de 2 min, metrónomo (110/min) con el conteo de compresiones, quién comprime y quién entra después.
+- **Metrónomo con sonido y destello.** Sin vía aérea avanzada cuenta 30 y pide "2 ventilaciones" (con pausa); con intubación o supraglótico marca una ventilación cada 6 s sin pausar las compresiones.
+- **Algoritmo paso a paso:** monitor conectado → ¿qué ritmo tiene? (FV, TV sin pulso, asistolia, AESP, ritmo organizado → ¿pulso?) → descarga con la energía → RCP 2 min. A los 1:45 avisa que se prepare el análisis y el cambio de compresor; a los 2:00 pasa solo al análisis y rota al compresor. Si la pausa supera los 10 s, avisa.
+- **Fármacos según el reloj:** adrenalina lo antes posible en asistolia/AESP y después de la 2.ª descarga en FV/TV; luego cuenta 3-5 min (se puede repetir / atrasada). Amiodarona 300 mg tras la 3.ª descarga y 150 mg tras la 5.ª, o lidocaína por peso. Avisa si no está en el maletín o hay alergia declarada.
+- Acceso IV/IO, vía aérea avanzada, EtCO₂ y Hs y Ts para tildar.
+- **Salidas:** RCE → lista de atención posparo con metas (AHA 2025) y "Volvió a paro". "Finalizar" pide motivo y registra la hora.
+- **Registro con hora de cada evento** (ritmos, descargas, fármacos, cambios de compresor). Va a la HC ("Reanimación" y "Registro de RCP"), a la columna RCP de la planilla y a la de medicación. "Deshacer" vuelve atrás el último toque.
+- Si la app se recarga en medio del paro, vuelve sola a la pantalla del paro con el mismo reloj.
+- Contenido en `rcp_guiada.js` (datos, sin código). Fuente: AHA 2025 con contraste ERC 2025 (no argentina: no hay guía 2025 propia del Consejo Argentino de Resucitación). Estado "borrador" en `revisiones.js`.
+- Notas: la versión se guarda como "v2.12.0" para que Sheets no la convierta en fecha.
+- La integridad ahora falla si dos archivos `app_*.js` declaran el mismo nombre.
 
 ## Versión 2.11 (código ordenado)
 

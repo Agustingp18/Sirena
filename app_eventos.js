@@ -11,7 +11,7 @@
 /* ------------------------------------------------------------ navegación */
 let prev = "inicio";
 function go(screen) { if (location.hash !== "#" + screen) location.hash = screen; else render(); }
-const TAB_DE = { inicio: "atencion", triage: "atencion", derivacion: "atencion", domicilio: "atencion", hc: "atencion", registro: "atencion", soporte: "rcp", fichas: "herramientas", herramientas: "herramientas", ficha: "herramientas", maletin: "maletin" };
+const TAB_DE = { inicio: "atencion", triage: "atencion", derivacion: "atencion", domicilio: "atencion", hc: "atencion", registro: "atencion", soporte: "rcp", fichas: "herramientas", herramientas: "herramientas", ficha: "herramientas", maletin: "maletin", paro: "rcp" };
 let ultimaAtencion = "inicio";
 function actual() {
   const h = location.hash.replace("#", "") || "inicio";
@@ -33,7 +33,7 @@ function render(keepScroll) {
   document.body.classList.toggle("conbarra", !!document.querySelector("#app .bar"));
   if (["inicio", "triage", "derivacion", "domicilio"].includes(s)) prev = s;
   window.scrollTo(0, keepScroll ? y : 0);
-  pantallaEncendida(s === "soporte");
+  pantallaEncendida(s === "soporte" || s === "paro" || rcpActiva());
   guardarCaso();
 }
 function back() {
@@ -119,6 +119,7 @@ document.addEventListener("click", (e) => {
   if (!b) return;
   const a = b.dataset.act;
   if (a === "flag" || a === "stock" || a === "stockP" || a === "dado" || a === "tecf" || a === "embStock" || a === "escI" || a === "rxSel" || a === "extraDado" || a === "ajuste") return;
+  if (RCP_ACT[a]) { RCP_ACT[a](b); return; }
   switch (a) {
     case "back": back(); break;
     case "fase": if (b.dataset.to) go(b.dataset.to); break;
@@ -158,7 +159,7 @@ document.addEventListener("click", (e) => {
     case "pemb": S.pac.emb = !S.pac.emb; refrescarPaciente(); if (actual() === "domicilio") render(true); refrescarHC(); guardarCaso(); break;
     case "ahora": { const d = new Date(); S.horas[b.dataset.k] = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; $$(`input[data-hora="${b.dataset.k}"]`).forEach((i) => { i.value = S.horas[b.dataset.k]; }); refrescarHC(); refrescarDur(); guardarCaso(); break; }
     case "aceptarTerminos": try { localStorage.setItem(KEY_TERM, TERMINOS_V); } catch (err) { /* nada */ } go("inicio"); break;
-    case "retomar": if (S.retomable) retomarCaso(S.retomable); break;
+    case "retomar": if (S.retomable) { retomarCaso(S.retomable); if (rcpActiva()) { metIniciar(); rcpReloj(); } } break;
     case "descartar": S.retomable = null; borrarCaso(); render(); break;
     case "nota": abrirNota(); break;
     case "notaOk": {
@@ -166,7 +167,7 @@ document.addEventListener("click", (e) => {
       if (t.trim()) {
         const d = new Date(), p = protocolo();
         NOTAS.push([`N${Date.now().toString(36)}`, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`,
-          actual(), p ? p.titulo : "", limpiarDatos(t.trim().replace(/[\t\r\n]+/g, " ")), META.version]);
+          actual(), p ? p.titulo : "", limpiarDatos(t.trim().replace(/[\t\r\n]+/g, " ")), "v" + META.version]);
         saveNotas(); toast("Nota guardada"); setTimeout(() => enviarPendientes(false), 300);
       }
       cerrarHoja(); if (actual() === "registro") render(true); break;
@@ -178,8 +179,8 @@ document.addEventListener("click", (e) => {
     case "recargar": location.reload(); break;
     case "tab": {
       const t = b.dataset.tab;
-      const destino = { atencion: ultimaAtencion, rcp: "soporte", herramientas: "herramientas", maletin: "maletin" }[t];
-      if (TAB_DE[actual()] === t && t !== "atencion") { if (actual() === "ficha") go("herramientas"); else window.scrollTo(0, 0); }
+      const destino = { atencion: ultimaAtencion, rcp: rcpActiva() ? "paro" : "soporte", herramientas: "herramientas", maletin: "maletin" }[t];
+      if (TAB_DE[actual()] === t && t !== "atencion" && !(t === "rcp" && rcpActiva() && actual() !== "paro")) { if (actual() === "ficha") go("herramientas"); else window.scrollTo(0, 0); }
       else go(destino);
       break;
     }
@@ -440,7 +441,12 @@ if (!document.getElementById("hoja")) { const h = document.createElement("div");
    La fila del registro (sin datos personales) queda igual. */
 const VIDA_CASO = 12 * 3600 * 1000;
 const pendiente = leerCaso();
-if (pendiente && pendiente.motivo && Date.now() - (pendiente.guardado || 0) < VIDA_CASO) S.retomable = pendiente;
+/* Un paro en curso no espera a que alguien toque "Retomar": si la app se recargó en medio de la RCP,
+   vuelve sola a la pantalla del paro con el mismo reloj (el sonido se reactiva con un toque). */
+const PARO_VIVO = 3 * 3600 * 1000;
+if (pendiente && pendiente.rcp && RCP_ACTIVAS.includes(pendiente.rcp.fase) && Date.now() - (pendiente.guardado || 0) < PARO_VIVO) {
+  pendiente.pantalla = "paro"; retomarCaso(pendiente); rcpReloj();
+} else if (pendiente && pendiente.motivo && Date.now() - (pendiente.guardado || 0) < VIDA_CASO) S.retomable = pendiente;
 else if (pendiente) borrarCaso();
 render();
 document.addEventListener("change", guardarCaso);
