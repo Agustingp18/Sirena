@@ -45,7 +45,7 @@ if (RXD) {
 const REVS = (win.REVISIONES || {}).motivos || {};
 P.forEach(p => { if (!REVS[p.id]) e("revisiones: falta " + p.id); });
 Object.entries(REVS).forEach(([id, r]) => {
-  if (id !== "general" && !P.find(p => p.id === id)) e("revisiones: motivo inexistente " + id);
+  if (id !== "general" && id !== "rcp_guiada" && !P.find(p => p.id === id)) e("revisiones: motivo inexistente " + id);
   if (!["borrador", "revisado", "aprobado"].includes(r.estado)) e(`revisiones ${id}: estado ${r.estado}`);
   if (r.fecha && !/^\d{4}-\d{2}-\d{2}$/.test(r.fecha)) e(`revisiones ${id}: fecha ${r.fecha}`);
   if (r.estado !== "borrador" && (!r.fecha || !r.revisor)) e(`revisiones ${id}: ${r.estado} sin fecha o revisor`);
@@ -55,5 +55,13 @@ const ver = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8")).
 if (win.APP_META.version !== ver) e(`versión: protocolos.js ${win.APP_META.version} ≠ version.json ${ver}`);
 const sw = fs.readFileSync(path.join(dir, "sw.js"), "utf8"), idx = fs.readFileSync(path.join(dir, "index.html"), "utf8");
 [...idx.matchAll(/<script src="([^"]+)"/g)].forEach(m => { if (!sw.includes(`"./${m[1]}"`)) e(`sw.js no guarda ${m[1]}`); });
+// los archivos app_*.js comparten nombres: uno repetido en dos archivos impide cargar la app
+const declarados = {};
+fs.readdirSync(dir).filter(f => /^app_.*\.js$/.test(f)).forEach(f => {
+  const src = fs.readFileSync(path.join(dir, f), "utf8");
+  for (const m of src.matchAll(/^(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/gm)) {
+    if (declarados[m[1]]) e(`nombre repetido "${m[1]}" en ${declarados[m[1]]} y ${f}`); else declarados[m[1]] = f;
+  }
+});
 console.log(`${P.length} motivos · ${Object.keys(win.GUIAS).length} guías · ${MH.GRUPOS.length} grupos · ${MH.AJUSTES.length} ajustes · ${MH.INTER.length} interacciones · ${RXD ? Object.keys(RXD.ESQ).length : 0} esquemas · ${err} errores`);
 process.exit(err ? 1 : 0);

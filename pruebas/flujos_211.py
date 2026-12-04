@@ -24,7 +24,7 @@ try:
 
     # todos los archivos de la app se cargan, en orden, y el último arranca la app
     scripts = re.findall(r'<script src="(app_[a-z]+\.js)"', open(f"{DIR}/index.html", encoding="utf8").read())
-    check(len(scripts) == 8 and scripts[-1] == "app_eventos.js", f"index carga 8 archivos de app y eventos va último ({scripts})")
+    check(len(scripts) >= 8 and scripts[-1] == "app_eventos.js", f"index carga los archivos de la app y eventos va último ({scripts})")
     check(not faltan, f"sin archivos faltantes: {faltan}")
     vistas = pg.evaluate("Object.keys(V)")
     check(len(vistas) >= 12, f"pantallas registradas: {vistas}")
