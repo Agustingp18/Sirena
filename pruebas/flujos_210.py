@@ -31,6 +31,8 @@ try:
     check("La decisión es siempre del médico actuante" in pg.inner_text('main'), "términos: texto de apoyo a la decisión")
     pg.evaluate("location.hash='triage'"); pg.wait_for_timeout(200)
     check(pg.query_selector('[data-act=aceptarTerminos]') is not None, "términos: no se saltean cambiando el hash")
+    pg.evaluate("location.hash='f-ped'"); pg.wait_for_timeout(200)
+    check(pg.query_selector('[data-act=aceptarTerminos]') is not None, "términos: no se saltean abriendo una ficha por su link")
     pg.click('[data-act=aceptarTerminos]'); pg.wait_for_selector('#q')
     pg.reload(); pg.wait_for_selector('#q')
     check(pg.query_selector('[data-act=aceptarTerminos]') is None, "términos: aceptados quedan guardados")
